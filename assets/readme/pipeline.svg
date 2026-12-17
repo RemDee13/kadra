@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="450" viewBox="0 0 1200 450" role="img" aria-labelledby="title desc">
   <title id="title">How kadra renders a video</title>
-  <desc id="desc">For every frame, in parallel tabs: the React scene renders in headless Chrome, which seeks to the frame and waits until it is ready; the frame is captured over the DevTools Protocol as RGBA with alpha; ffmpeg encodes the frames in order. A local server on 127.0.0.1 serves the bundle, assets and video frames decoded by ffmpeg. Audio is mixed by ffmpeg in one filter graph.</desc>
+  <desc id="desc">For every frame, in parallel tabs: the React scene renders in headless Chrome, which seeks to the frame and waits until it is ready; the frame is captured over the DevTools Protocol as RGBA with alpha; ffmpeg encodes the frames in order. A local server on 127.0.0.1 serves the bundle, assets and video frames decoded by ffmpeg. Each sound is decoded by ffmpeg and mixed sample by sample, with its volume per frame.</desc>
 
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
@@ -65,7 +65,7 @@
       <g transform="translate(908 326)">
         <rect width="236" height="92" rx="14" fill="#121418" stroke="#2A2D33" stroke-width="1.5" stroke-dasharray="6 6"/>
         <text x="20" y="38" font-size="22" font-weight="700" fill="#F4F1EA">Audio mix</text>
-        <text x="20" y="70" font-size="19" fill="#B9B5AD">one filter graph</text>
+        <text x="20" y="70" font-size="19" fill="#B9B5AD">per-sample volume</text>
       </g>
 
       <g stroke="#8A8F98" stroke-width="2" fill="none" marker-end="url(#arrow)">

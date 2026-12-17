@@ -7,7 +7,7 @@
 </p>
 
 > [!WARNING]
-> **kadra is in early development.** Nothing is on npm yet. Today kadra renders single frames of a composition to PNG, with images, fonts and video in them; video output comes next. The code on this page shows the API planned for 0.1, and it will change while the library is being built. The [roadmap](#roadmap) shows where things stand.
+> **kadra is in early development.** Nothing is on npm yet. Today kadra renders compositions with images, fonts, video and sound to H.264, ProRes, VP9 with alpha and PNG sequences; the CLI and the preview come next. The code on this page shows the API planned for 0.1, and it will change while the library is being built. The [roadmap](#roadmap) shows where things stand.
 
 kadra is a TypeScript library for making videos with code. You describe a video as React components, kadra opens them in headless Chrome, captures every frame and hands the frames to ffmpeg. The name comes from *кадр*, Russian for “frame”.
 
@@ -124,12 +124,33 @@ function Scene() {
   <img src="./examples/golden/darwin/video-with-title-0045.png" width="100%" alt="A frame rendered by kadra: frame 45 of a colour-bar test clip, with the title “Frame-exact video” in Roboto Slab over it.">
 </p>
 
-Files outside the project come from asset roots: `bundle({ assetRoots: { footage: '/data/footage' } })` serves them, and `assetUrl('footage', 'day 1/clip.mp4')` gives their URL in a scene. `<Audio>` and the sound of `<Video>` are collected for every frame; mixing them into the file comes with `renderVideo`.
+Files outside the project come from asset roots: `bundle({ assetRoots: { footage: '/data/footage' } })` serves them, and `assetUrl('footage', 'day 1/clip.mp4')` gives their URL in a scene.
+
+`renderVideo()` renders a whole composition, or a range of it, to a file. Several tabs draw frames at once, and the frames reach ffmpeg in order. `<Audio>` and the sound of `<Video>` are mixed into the file, to the sample, with their volume frame by frame:
+
+```ts
+import { bundle, renderVideo } from 'kadra/node';
+
+const site = await bundle({ entry: 'examples/video-with-title/index.tsx' });
+try {
+  await renderVideo({
+    site,
+    composition: 'video-with-title',
+    output: 'out/video-with-title.mp4', // or codec: 'prores' | 'prores-4444' | 'vp9' | 'png'
+    onProgress: ({ encodedFrames, totalFrames }) => console.log(`${encodedFrames}/${totalFrames}`),
+    signal: AbortSignal.timeout(60_000),
+  });
+} finally {
+  await site.dispose();
+}
+```
+
+H.264 and ProRes come out tagged BT.709, limited range. ProRes 4444, VP9 and PNG sequences keep the alpha channel with `alpha: true`. On a MacBook Air with an M2 and 8 GB of memory, the 720p examples render at 10 to 15 frames per second with two tabs.
 
 ## How it works
 
 <p align="center">
-  <img src="./assets/readme/pipeline.svg" width="100%" alt="For every frame, in parallel tabs, a React scene renders in headless Chrome, the frame is captured over the DevTools Protocol with alpha, and ffmpeg encodes the frames in order. A local server serves the bundle, assets and video frames decoded by ffmpeg; audio is mixed by ffmpeg in one filter graph.">
+  <img src="./assets/readme/pipeline.svg" width="100%" alt="For every frame, in parallel tabs, a React scene renders in headless Chrome, the frame is captured over the DevTools Protocol with alpha, and ffmpeg encodes the frames in order. A local server serves the bundle, assets and video frames decoded by ffmpeg; each sound is decoded by ffmpeg and mixed sample by sample.">
 </p>
 
 1. **Bundle.** `bundle()` builds your entry file with Vite into a temporary folder and deletes it on `dispose()`.
@@ -138,7 +159,7 @@ Files outside the project come from asset roots: `bundle({ assetRoots: { footage
 4. **Seek, wait, capture.** For each frame, the page receives the frame number, React renders the scene, and kadra waits for the readiness rule before taking the screenshot. When the output has alpha, the page background is transparent.
 5. **Decode video with ffmpeg.** A `<Video>` asks the frame server for its frame: ffmpeg decodes the source in order to RGBA, and the page draws it on a canvas. Seeking backwards or far ahead restarts the decoder with `-ss`.
 6. **Encode in order.** Several tabs render in parallel, and a reorder buffer feeds the frames to a single ffmpeg process in the right order.
-7. **Mix audio.** `<Audio>` and `<Video>` with sound register their clips. After the frames, ffmpeg mixes them in one filter graph (trim, delay, volume, fades) and muxes the result into the file.
+7. **Mix audio.** Every frame reports the sounds it plays. After the frames, ffmpeg decodes the part of each file that was heard, at its speed, and kadra mixes them sample by sample with the volume of each frame. ffmpeg then adds the mix to the file.
 8. **Same pixels everywhere.** WebGL runs in software by default (SwiftShader through ANGLE), so a laptop and a server produce the same frames. GPU rendering is an option.
 
 ## Planned for 0.1
@@ -169,7 +190,7 @@ After 0.1: a real-time player with sound, volume curves, transitions, captions, 
 - [x] Browser: installing and launching Chrome Headless Shell, CDP client, transparent capture
 - [x] Bundling, the local server and `renderStill`, tested against golden frames
 - [x] Media: images, fonts, the video frame server, audio clips
-- [ ] `renderVideo`: parallel tabs, codecs, alpha, audio mix, progress, cancellation
+- [x] `renderVideo`: parallel tabs, codecs, alpha, audio mix, progress, cancellation
 - [ ] CLI and browser preview
 - [ ] Documentation and the 0.1 release on npm
 
