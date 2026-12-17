@@ -2,7 +2,8 @@
 
 Each folder is a small kadra project: an entry file whose default export is the
 compositions. The tests render chosen frames of each one and compare them with the
-reference frames in `golden/`.
+reference frames in `golden/`, then render the whole example to a video file and compare
+the same frames of the video.
 
 | Example | Shows |
 | --- | --- |
@@ -11,14 +12,15 @@ reference frames in `golden/`.
 | `alpha-overlay` | a transparent background, for overlays rendered with alpha |
 | `video-with-title` | `<Video>` with a volume fade, `useFonts`, a title over the clip |
 
-Render a frame of one:
+Render a frame of one, then all of it:
 
 ```ts
-import { bundle, renderStill } from 'kadra/node';
+import { bundle, renderStill, renderVideo } from 'kadra/node';
 
 const site = await bundle({ entry: 'examples/lower-third/index.tsx' });
 try {
   await renderStill({ site, composition: 'lower-third', frame: 40, output: 'out/plate.png' });
+  await renderVideo({ site, composition: 'lower-third', output: 'out/lower-third.mov', codec: 'prores' });
 } finally {
   await site.dispose();
 }
