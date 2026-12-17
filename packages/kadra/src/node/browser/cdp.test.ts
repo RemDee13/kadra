@@ -110,6 +110,17 @@ describe('CdpConnection', () => {
     expect(seen).toEqual([[{ timestamp: 1 }, 'S1']]);
   });
 
+  it('fails the waiting commands of one session only when it is cancelled', async () => {
+    const chrome = new FakeChrome();
+    const cdp = new CdpConnection(chrome);
+    const tab = cdp.send('Runtime.evaluate', {}, NoResult, { sessionId: 'S1' });
+    const other = cdp.send('Runtime.evaluate', {}, NoResult, { sessionId: 'S2' });
+    cdp.cancelSession('S1', 'the page was closed');
+    await expect(tab).rejects.toThrow('CDP Runtime.evaluate: the page was closed');
+    chrome.reply({ id: 2, result: { value: 1 } });
+    await expect(other).resolves.toEqual({ value: 1 });
+  });
+
   it('fails waiting commands, and later ones, when Chrome goes away', async () => {
     const chrome = new FakeChrome();
     const cdp = new CdpConnection(chrome);

@@ -105,6 +105,7 @@ type EventListener = (params: unknown, sessionId: string | undefined) => void;
 
 interface PendingCommand {
   method: string;
+  sessionId: string | undefined;
   resolve: (result: unknown) => void;
   reject: (error: Error) => void;
   timer: NodeJS.Timeout | undefined;
@@ -177,7 +178,7 @@ export class CdpConnection {
             Math.min(timeoutMs, MAX_TIMER_MS),
           )
         : undefined;
-      this.#pending.set(id, { method, resolve, reject, timer });
+      this.#pending.set(id, { method, sessionId: options.sessionId, resolve, reject, timer });
       this.#transport.send(
         JSON.stringify({
           id,
@@ -193,6 +194,16 @@ export class CdpConnection {
       }
       return parsed.data;
     });
+  }
+
+  /** Fails the commands still waiting for an answer from one session, e.g. a closing tab. */
+  cancelSession(sessionId: string, reason: string): void {
+    for (const [id, pending] of this.#pending) {
+      if (pending.sessionId !== sessionId) continue;
+      this.#pending.delete(id);
+      clearTimeout(pending.timer);
+      pending.reject(new CdpError(pending.method, reason));
+    }
   }
 
   /** Calls `listener` for each `method` event until the returned function is called. */

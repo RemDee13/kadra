@@ -21,4 +21,12 @@ export {
   type CompositionSummary,
   type RenderStillOptions,
 } from './render-still.ts';
+export {
+  renderVideo,
+  type Codec,
+  type RenderProgress,
+  type RenderVideoOptions,
+  type RenderVideoResult,
+} from './render-video.ts';
+export type { FrameSound } from './render/site-page.ts';
 export type { AssetRoots } from './server.ts';

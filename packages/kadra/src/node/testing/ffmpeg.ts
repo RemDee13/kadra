@@ -87,3 +87,91 @@ export function makeImage(file: string, filter: string): void {
     file,
   ]);
 }
+
+/** Every frame of a video as RGBA, alpha included where the file has it. */
+export function decodeFrames(
+  file: string,
+  width: number,
+  height: number,
+  inputOptions: readonly string[] = [],
+): Buffer[] {
+  const all = execFileSync(
+    'ffmpeg',
+    [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      ...inputOptions,
+      '-i',
+      file,
+      '-an',
+      '-vf',
+      'scale=flags=accurate_rnd+full_chroma_int,format=rgba',
+      '-f',
+      'rawvideo',
+      'pipe:1',
+    ],
+    { maxBuffer: 1 << 30 },
+  );
+  const size = width * height * 4;
+  const frames: Buffer[] = [];
+  for (let base = 0; base + size <= all.length; base += size) {
+    frames.push(all.subarray(base, base + size));
+  }
+  return frames;
+}
+
+/** The streams of a file as ffprobe describes them. */
+export function probeStreams(file: string): unknown {
+  const json = execFileSync('ffprobe', [
+    '-v',
+    'error',
+    '-show_streams',
+    '-of',
+    'json',
+    file,
+  ]).toString('utf8');
+  return JSON.parse(json);
+}
+
+/** The first sound track of a file as interleaved stereo floats at 48 kHz. */
+export function decodeSound(file: string): Float32Array {
+  const bytes = execFileSync(
+    'ffmpeg',
+    [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-i',
+      file,
+      '-map',
+      '0:a:0',
+      '-ac',
+      '2',
+      '-ar',
+      '48000',
+      '-f',
+      'f32le',
+      'pipe:1',
+    ],
+    { maxBuffer: 1 << 30 },
+  );
+  return new Float32Array(new Uint8Array(bytes).buffer);
+}
+
+/** Writes a mono 48 kHz WAV from an aevalsrc expression of the sample number `n`. */
+export function makeSound(file: string, expression: string, seconds: number): void {
+  execFileSync('ffmpeg', [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-f',
+    'lavfi',
+    '-i',
+    `aevalsrc=${expression}:s=48000:d=${String(seconds)}`,
+    '-c:a',
+    'pcm_f32le',
+    file,
+  ]);
+}
