@@ -13,15 +13,22 @@ export interface ScreenshotOptions {
 
 /** One tab, sized to one frame. */
 export interface Page {
+  /** Changes the page size, e.g. to a composition's once it is known. */
+  setSize(size: PageSize): Promise<void>;
   /** Replaces the document and resolves once it has loaded. */
   setContent(html: string): Promise<void>;
   /** Opens `url` and resolves once it has loaded. */
   goto(url: string): Promise<void>;
   /** Runs `expression` in the page, awaits it, and returns the result as JSON data. */
-  evaluate(expression: string): Promise<unknown>;
+  evaluate(expression: string, options?: EvaluateOptions): Promise<unknown>;
   /** The whole page as a PNG of exactly the page size. */
   screenshot(options?: ScreenshotOptions): Promise<Buffer>;
   close(): Promise<void>;
+}
+
+export interface EvaluateOptions {
+  /** How long to wait for the result. Default: the browser's command timeout. */
+  timeoutMs?: number | undefined;
 }
 
 const LOAD_TIMEOUT_MS = 30_000;
@@ -82,11 +89,16 @@ class ChromePage implements Page {
     this.#sessionId = sessionId;
   }
 
-  async init({ width, height }: PageSize): Promise<void> {
+  async init(size: PageSize): Promise<void> {
     await this.#send('Page.enable', {});
+    await this.setSize(size);
+  }
+
+  async setSize(size: PageSize): Promise<void> {
+    assertPageSize(size);
     await this.#send('Emulation.setDeviceMetricsOverride', {
-      width,
-      height,
+      width: size.width,
+      height: size.height,
       deviceScaleFactor: 1,
       mobile: false,
     });
@@ -124,11 +136,12 @@ class ChromePage implements Page {
     }
   }
 
-  async evaluate(expression: string): Promise<unknown> {
+  async evaluate(expression: string, options: EvaluateOptions = {}): Promise<unknown> {
     const { result, exceptionDetails } = await this.#send(
       'Runtime.evaluate',
       { expression, returnByValue: true, awaitPromise: true },
       Evaluated,
+      options.timeoutMs,
     );
     if (exceptionDetails) {
       throw new Error(
@@ -162,9 +175,17 @@ class ChromePage implements Page {
   }
 
   #send(method: string, params: object): Promise<unknown>;
-  #send<T>(method: string, params: object, schema: z.ZodType<T>): Promise<T>;
-  #send(method: string, params: object, schema: z.ZodType = NoResult): Promise<unknown> {
+  #send<T>(method: string, params: object, schema: z.ZodType<T>, timeoutMs?: number): Promise<T>;
+  #send(
+    method: string,
+    params: object,
+    schema: z.ZodType = NoResult,
+    timeoutMs?: number,
+  ): Promise<unknown> {
     if (this.#closed) return Promise.reject(new Error(`Page is closed (${method})`));
-    return this.#connection.send(method, params, schema, { sessionId: this.#sessionId });
+    return this.#connection.send(method, params, schema, {
+      sessionId: this.#sessionId,
+      timeoutMs,
+    });
   }
 }

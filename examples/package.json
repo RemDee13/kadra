@@ -1,0 +1,21 @@
+{
+  "name": "kadra-examples",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Example projects for kadra, also rendered by its tests",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "kadra": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "vitest": "5.1.2"
+  }
+}

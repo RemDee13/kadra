@@ -50,7 +50,15 @@ Tests that need a real browser live in `*.browser.test.ts` and run separately:
 pnpm test:browser
 ```
 
-The first run downloads Chrome Headless Shell (about 200 MB unpacked) into your user cache; set `KADRA_CACHE_DIR` to put it somewhere else.
+The first run downloads Chrome Headless Shell (about 200 MB unpacked) into your user cache; set `KADRA_CACHE_DIR` to put it somewhere else. The command builds the package first, because the projects it renders import the built `kadra`.
+
+These tests also render frames of the projects in `examples/` and compare them with the reference frames in `examples/golden/<platform>/`. If your change is meant to alter frames, render new references and look at every changed image before you commit it:
+
+```bash
+KADRA_UPDATE_GOLDEN=1 pnpm test:browser
+```
+
+A frame that does not match is written to `out/golden-actual/`; in CI it is uploaded as an artifact of the failed job, which is also how Linux references are made on a Mac.
 
 ## Commits and pull requests
 

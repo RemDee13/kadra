@@ -2,6 +2,7 @@ import type { Readable, Writable } from 'node:stream';
 import { z } from 'zod';
 
 export const DEFAULT_COMMAND_TIMEOUT_MS = 60_000;
+const MAX_TIMER_MS = 2_147_483_647;
 
 /** Carries whole protocol messages to Chrome and back. */
 export interface CdpTransport {
@@ -106,7 +107,7 @@ interface PendingCommand {
   method: string;
   resolve: (result: unknown) => void;
   reject: (error: Error) => void;
-  timer: NodeJS.Timeout;
+  timer: NodeJS.Timeout | undefined;
 }
 
 export interface CdpConnectionOptions {
@@ -166,10 +167,16 @@ export class CdpConnection {
     this.#nextId += 1;
     const timeoutMs = options.timeoutMs ?? this.#timeoutMs;
     return new Promise<unknown>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.#pending.delete(id);
-        reject(new CdpError(method, `no answer within ${String(timeoutMs)} ms`));
-      }, timeoutMs);
+      // Node fires a timer longer than 2^31 - 1 ms at once, so an endless wait has none.
+      const timer = Number.isFinite(timeoutMs)
+        ? setTimeout(
+            () => {
+              this.#pending.delete(id);
+              reject(new CdpError(method, `no answer within ${String(timeoutMs)} ms`));
+            },
+            Math.min(timeoutMs, MAX_TIMER_MS),
+          )
+        : undefined;
       this.#pending.set(id, { method, resolve, reject, timer });
       this.#transport.send(
         JSON.stringify({

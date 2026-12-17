@@ -33,6 +33,10 @@
     "./node": {
       "types": "./dist/node/index.d.ts",
       "default": "./dist/node/index.js"
+    },
+    "./internal/page": {
+      "types": "./dist/runtime/page.d.ts",
+      "default": "./dist/runtime/page.js"
     }
   },
   "files": [
@@ -44,6 +48,7 @@
   },
   "dependencies": {
     "@puppeteer/browsers": "3.3.3",
+    "vite": "7.3.8",
     "zod": "4.6.7"
   },
   "peerDependencies": {
