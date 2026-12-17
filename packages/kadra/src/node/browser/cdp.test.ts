@@ -153,8 +153,7 @@ describe('PipeTransport', () => {
     const { toChrome, transport } = pipes();
     transport.send('{"id":1}');
     transport.send('{"id":2}');
-    const written: unknown = toChrome.read();
-    expect(String(written)).toBe('{"id":1}\0{"id":2}\0');
+    expect(readAll(toChrome)).toBe('{"id":1}\0{"id":2}\0');
   });
 
   it('splits on zero bytes across chunks, keeping split characters whole', async () => {
@@ -181,6 +180,16 @@ describe('PipeTransport', () => {
     transport.close();
     transport.send('{"id":1}');
     expect(toChrome.writableEnded).toBe(true);
-    expect(toChrome.read()).toBeNull();
+    expect(readAll(toChrome)).toBe('');
   });
 });
+
+/** Everything written so far; read() may hand out one write at a time. */
+function readAll(stream: PassThrough): string {
+  let text = '';
+  for (let chunk: unknown = stream.read(); chunk !== null; chunk = stream.read()) {
+    if (!Buffer.isBuffer(chunk)) throw new Error('Expected a Buffer');
+    text += chunk.toString('utf8');
+  }
+  return text;
+}
