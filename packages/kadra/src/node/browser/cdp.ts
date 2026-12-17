@@ -31,8 +31,7 @@ export class PipeTransport implements CdpTransport {
 
   send(message: string): void {
     if (this.#closed) return;
-    this.#input.write(message);
-    this.#input.write('\0');
+    this.#input.write(`${message}\0`);
   }
 
   listen(onMessage: (message: string) => void, onClose: (error?: Error) => void): void {
