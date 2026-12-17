@@ -1,0 +1,10 @@
+packages:
+  - packages/*
+
+# License policy: newer minimatch releases are BlueOak-1.0.0; 10.0.3 is the last ISC one.
+overrides:
+  minimatch: 10.0.3
+
+# esbuild ships its binary as an optional platform package; its postinstall check is not needed.
+allowBuilds:
+  esbuild: false

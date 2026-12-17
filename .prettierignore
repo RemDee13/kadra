@@ -1,0 +1,5 @@
+# Hand-written docs keep their own table layout
+*.md
+pnpm-lock.yaml
+LICENSE
+NOTICE
