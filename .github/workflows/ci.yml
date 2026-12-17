@@ -42,7 +42,7 @@ jobs:
           - { os: ubuntu-24.04, node: 26 }
           - { os: macos-15, node: 22 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -56,6 +56,15 @@ jobs:
         with:
           path: ${{ runner.temp }}/kadra-cache
           key: chrome-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/kadra/src/node/browser/install.ts') }}
+      # kadra runs ffmpeg as an outside program, as on a user's machine.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - if: runner.os == 'macOS'
+        run: brew install ffmpeg
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      - run: ffmpeg -hide_banner -version | head -n 1
       # Ubuntu 24.04 blocks the unprivileged user namespaces that Chrome's sandbox needs.
       - if: runner.os == 'Linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0

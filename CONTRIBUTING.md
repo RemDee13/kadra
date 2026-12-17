@@ -44,7 +44,7 @@ pnpm check
 
 `pnpm check` runs the formatter check, lint, type check, tests and the license check, the same as CI.
 
-Tests that need a real browser live in `*.browser.test.ts` and run separately:
+Tests that need a real browser live in `*.browser.test.ts`, and tests that need ffmpeg in `*.ffmpeg.test.ts`. Both run separately, and need `ffmpeg` and `ffprobe` on your `PATH`:
 
 ```bash
 pnpm test:browser

@@ -3,6 +3,7 @@ import { createReadStream } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { resolveFileInRoot } from './files.ts';
+import type { DecodedFrame } from './video/decoder.ts';
 
 // Serves the bundle and the asset roots to Chrome. Bound to 127.0.0.1 on a random port,
 // and every URL carries a random token, so no other page or machine can read the files.
@@ -12,6 +13,13 @@ export type AssetRoots = Readonly<Record<string, string>>;
 
 /** Asset roots are served below this segment; Vite never emits a file name with `@`. */
 export const ASSETS_SEGMENT = '@assets';
+/** Video frames: `@video?src=<url of the file>&before=<seconds>`, as raw RGBA. */
+export const VIDEO_SEGMENT = '@video';
+
+/** Decodes video frames for the `@video` route. */
+export interface VideoFrames {
+  frame(file: string, before: number): Promise<DecodedFrame>;
+}
 
 const ROOT_NAME = /^[A-Za-z0-9_-]+$/;
 
@@ -52,6 +60,8 @@ export interface ServerOptions {
   /** The bundle: `index.html` and everything it loads. */
   siteDir: string;
   assetRoots?: AssetRoots | undefined;
+  /** Without it, `@video` answers 404. */
+  videoFrames?: VideoFrames | undefined;
 }
 
 export interface Server {
@@ -92,8 +102,10 @@ export async function startServer(options: ServerOptions): Promise<Server> {
     }
   }
   const token = randomUUID();
+  // Known once the server listens, before any request can arrive.
+  let origin = '';
   const server = createServer((request, response) => {
-    handle(options.siteDir, roots, token, request, response).catch(() => {
+    handle(options, roots, origin, token, request, response).catch(() => {
       if (!response.headersSent) response.writeHead(500);
       response.end();
     });
@@ -107,8 +119,9 @@ export async function startServer(options: ServerOptions): Promise<Server> {
   });
   const address = server.address();
   if (address === null || typeof address === 'string') throw new Error('Server has no port');
+  origin = `http://127.0.0.1:${String(address.port)}`;
   return {
-    url: `http://127.0.0.1:${String(address.port)}/${token}/`,
+    url: `${origin}/${token}/`,
     close: () =>
       new Promise<void>((resolve, reject) => {
         server.closeAllConnections();
@@ -121,8 +134,9 @@ export async function startServer(options: ServerOptions): Promise<Server> {
 }
 
 async function handle(
-  siteDir: string,
+  options: ServerOptions,
   roots: AssetRoots,
+  origin: string,
   token: string,
   request: IncomingMessage,
   response: ServerResponse,
@@ -132,21 +146,17 @@ async function handle(
     response.writeHead(405, { Allow: 'GET, HEAD' }).end();
     return;
   }
-  const { pathname } = new URL(request.url ?? '/', 'http://127.0.0.1');
-  const segments = decodeSegments(pathname);
+  const url = new URL(request.url ?? '/', origin);
+  const segments = decodeSegments(url.pathname);
   if (segments?.[0] !== token) {
     response.writeHead(404).end();
     return;
   }
-  const rest = segments.slice(1);
-  let file;
-  if (rest[0] === ASSETS_SEGMENT) {
-    const [, rootName = '', ...relative] = rest;
-    const rootDir = Object.hasOwn(roots, rootName) ? roots[rootName] : undefined;
-    file = rootDir === undefined ? undefined : await resolveFileInRoot(rootDir, relative);
-  } else {
-    file = await resolveFileInRoot(siteDir, rest.length === 0 ? ['index.html'] : rest);
+  if (segments.length === 2 && segments[1] === VIDEO_SEGMENT && options.videoFrames) {
+    await sendVideoFrame(options, roots, token, url, options.videoFrames, response);
+    return;
   }
+  const file = await resolveServedFile(options.siteDir, roots, segments.slice(1));
   if (!file) {
     response.writeHead(404).end();
     return;
@@ -177,6 +187,69 @@ async function handle(
   const stream = createReadStream(file.path, { start, end });
   stream.on('error', () => response.destroy());
   stream.pipe(response);
+}
+
+/** The file behind a path below the token: a bundle file or one in an asset root. */
+async function resolveServedFile(
+  siteDir: string,
+  roots: AssetRoots,
+  rest: readonly string[],
+): Promise<{ path: string; size: number } | undefined> {
+  if (rest[0] === ASSETS_SEGMENT) {
+    const [, rootName = '', ...relative] = rest;
+    const rootDir = Object.hasOwn(roots, rootName) ? roots[rootName] : undefined;
+    return rootDir === undefined ? undefined : resolveFileInRoot(rootDir, relative);
+  }
+  return resolveFileInRoot(siteDir, rest.length === 0 ? ['index.html'] : rest);
+}
+
+async function sendVideoFrame(
+  options: ServerOptions,
+  roots: AssetRoots,
+  token: string,
+  url: URL,
+  frames: VideoFrames,
+  response: ServerResponse,
+): Promise<void> {
+  const fail = (status: number, message: string) => {
+    response.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' }).end(message);
+  };
+  const src = url.searchParams.get('src') ?? '';
+  const before = Number(url.searchParams.get('before'));
+  // The page sends the URL it would load the file from; only files this server serves
+  // can be decoded, so a scene cannot make ffmpeg read anything else.
+  let source: URL;
+  try {
+    source = new URL(src);
+  } catch {
+    fail(400, `Not a URL: ${src}`);
+    return;
+  }
+  const segments = source.origin === url.origin ? decodeSegments(source.pathname) : undefined;
+  if (segments?.[0] !== token) {
+    fail(400, `${src} is not served by kadra: use assetUrl() or import the file`);
+    return;
+  }
+  const file = await resolveServedFile(options.siteDir, roots, segments.slice(1));
+  if (!file) {
+    fail(404, `No file at ${src}`);
+    return;
+  }
+  let frame;
+  try {
+    frame = await frames.frame(file.path, before);
+  } catch (error) {
+    fail(500, error instanceof Error ? error.message : String(error));
+    return;
+  }
+  response.writeHead(200, {
+    'Content-Type': 'application/octet-stream',
+    'Content-Length': String(frame.data.length),
+    'X-Kadra-Width': String(frame.width),
+    'X-Kadra-Height': String(frame.height),
+    'X-Kadra-Time': String(frame.time),
+  });
+  response.end(frame.data);
 }
 
 function decodeSegments(pathname: string): string[] | undefined {

@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess, type StdioOptions } from 'node:child_process';
+import { finished } from 'node:stream/promises';
 
 export interface ExitStatus {
   readonly code: number | null;
@@ -89,4 +90,26 @@ function installExitHook(): void {
   process.once('exit', () => {
     for (const child of running) child.kill('SIGKILL');
   });
+}
+
+export interface Finished extends ExitStatus {
+  readonly stdout: Buffer;
+  readonly stderr: string;
+}
+
+/** Runs `command` to the end and collects its output. */
+export async function runProcess(command: string, args: readonly string[]): Promise<Finished> {
+  const child = await startProcess(command, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  const [stdout, stderr] = child.stdio.slice(1, 3);
+  if (!stdout || !stderr) throw new Error(`${command}: no output streams`);
+  const out: Buffer[] = [];
+  const err: Buffer[] = [];
+  stdout.on('data', (chunk: Buffer) => out.push(chunk));
+  stderr.on('data', (chunk: Buffer) => err.push(chunk));
+  const [status] = await Promise.all([
+    child.exited,
+    finished(stdout).catch(() => undefined),
+    finished(stderr).catch(() => undefined),
+  ]);
+  return { ...status, stdout: Buffer.concat(out), stderr: Buffer.concat(err).toString('utf8') };
 }
