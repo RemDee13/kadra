@@ -1,5 +1,5 @@
 {
-  "name": "kadra",
+  "name": "@kadra/core",
   "version": "0.0.1",
   "description": "Video editing and animation in code: React scenes, headless Chrome, ffmpeg",
   "license": "Apache-2.0",

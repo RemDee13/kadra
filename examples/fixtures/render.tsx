@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { defineComposition, Layer, useFrame, useHold } from 'kadra';
+import { defineComposition, Layer, useFrame, useHold } from '@kadra/core';
 import './styles.css';
 
 // Small projects for kadra's own tests, not examples to copy.
