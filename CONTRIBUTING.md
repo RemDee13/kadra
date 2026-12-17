@@ -56,7 +56,7 @@ pnpm check
 
 ## Dependencies
 
-Every dependency, dev tools included, must be licensed under MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, 0BSD or ISC; `pnpm check:licenses` enforces this. GPL, AGPL, MPL and other licenses are not accepted. Versions are pinned exactly. Please propose a new dependency in an issue first.
+Every dependency, dev tools included, must be licensed under MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, 0BSD or ISC; `pnpm check:licenses` enforces this. GPL, AGPL, MPL and other licenses are not accepted. The rare dev-only exception is allowed by name and license in `scripts/check-licenses.ts`, with the reason next to it. Versions are pinned exactly. Please propose a new dependency in an issue first.
 
 ## License
 

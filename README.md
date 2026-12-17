@@ -81,7 +81,7 @@ try {
 - **Transparency is a first-class output.** ProRes 4444, VP9 with alpha and PNG sequences keep the alpha channel, so a kadra render can sit on top of footage in an ffmpeg pipeline or a video editor.
 - **A frame is captured only when it is ready.** Nothing holds the frame, fonts are loaded, images are decoded, and two animation frames have been painted after React committed. A fast machine and a slow one capture the same pixels.
 - **Local by design.** Renders run on your machine or your server, with no accounts, license keys or cloud services.
-- **Permissive all the way down.** kadra is Apache-2.0, and CI fails if any dependency, dev tools included, is not MIT, Apache-2.0, BSD, 0BSD or ISC.
+- **Permissive all the way down.** kadra is Apache-2.0, and CI fails if any dependency, dev tools included, is not MIT, Apache-2.0, BSD, 0BSD or ISC. The few dev-only exceptions are listed by name in the license check.
 
 ## How it works
 
@@ -122,7 +122,7 @@ After 0.1: a real-time player with sound, volume curves, transitions, captions, 
 ## Roadmap
 
 - [x] Repository, CI, license and DCO checks
-- [ ] Scene core: compositions, sequences, layers, frame clock, animation, readiness rule
+- [x] Scene core: compositions, sequences, layers, frame clock, animation, readiness rule
 - [ ] Browser: installing and launching Chrome Headless Shell, CDP client, transparent capture
 - [ ] Bundling, the local server and `renderStill`, tested against golden frames
 - [ ] Media: images, fonts, the video frame server, audio
