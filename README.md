@@ -7,32 +7,46 @@
 </p>
 
 > [!WARNING]
-> **kadra is in early development.** Nothing is on npm yet. Today kadra renders compositions with images, fonts, video and sound to H.264, ProRes, VP9 with alpha and PNG sequences; the CLI and the preview come next. The code on this page shows the API planned for 0.1, and it will change while the library is being built. The [roadmap](#roadmap) shows where things stand.
+> **kadra is in early development.** Nothing is on npm yet. Today kadra renders compositions with images, fonts, video and sound to H.264, ProRes, VP9 with alpha and PNG sequences, from Node or with the `kadra` command; the browser preview comes next. The code on this page shows the API planned for 0.1, and it will change while the library is being built. The [roadmap](#roadmap) shows where things stand.
 
 kadra is a TypeScript library for making videos with code. You describe a video as React components, kadra opens them in headless Chrome, captures every frame and hands the frames to ffmpeg. The name comes from *кадр*, Russian for “frame”.
 
 ## A first look
+
+kadra needs Node.js 22.18 or newer and ffmpeg on your `PATH`. In a project folder:
+
+```bash
+npm install kadra react react-dom
+npx kadra browser install   # Chrome Headless Shell, once per machine
+```
 
 A composition is a React component plus its size, frame rate and length. Inside it, `useFrame()` gives the current frame, and everything else is ordinary React:
 
 ```tsx
 // scenes.tsx
 import { defineComposition, interpolate, Layer, Sequence, Video, useFrame } from 'kadra';
+import clip from './clip.mp4';
 
 function Title({ text }: { text: string }) {
   const frame = useFrame(); // counts from the start of the enclosing Sequence
   const opacity = interpolate(frame, [0, 15], [0, 1], { easing: 'ease-out' });
-  return <h1 style={{ opacity }}>{text}</h1>;
+  return (
+    <Layer style={{ display: 'grid', placeItems: 'center' }}>
+      <h1 style={{ opacity, color: 'white', fontSize: 120, fontFamily: 'sans-serif' }}>{text}</h1>
+    </Layer>
+  );
 }
 
 function Intro({ title }: { title: string }) {
   return (
-    <Layer>
-      <Video src="clip.mp4" trimStart={30} />
+    <>
+      <Layer>
+        <Video src={clip} trimStart={30} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+      </Layer>
       <Sequence from={15} duration={120}>
         <Title text={title} />
       </Sequence>
-    </Layer>
+    </>
   );
 }
 
@@ -49,8 +63,10 @@ export default [
 Render it from the command line:
 
 ```bash
-kadra render scenes.tsx intro out/intro.mp4 --props '{"title":"Episode 12"}'
+npx kadra render scenes.tsx intro out/intro.mp4 --props '{"title":"Episode 12"}'
 ```
+
+`npx kadra compositions scenes.tsx` lists the compositions of a project, `npx kadra still scenes.tsx intro out/frame.png --frame 45` renders one frame, and `npx kadra render --help` shows every option.
 
 Or from your own Node code:
 
@@ -147,6 +163,8 @@ try {
 
 H.264 and ProRes come out tagged BT.709, limited range. ProRes 4444, VP9 and PNG sequences keep the alpha channel with `alpha: true`. On a MacBook Air with an M2 and 8 GB of memory, the 720p examples render at 10 to 15 frames per second with two tabs.
 
+The `kadra` command does the same from a terminal, as in the [first look](#a-first-look). It prints the progress on one line, and Ctrl+C stops a render and deletes the unfinished file.
+
 ## How it works
 
 <p align="center">
@@ -171,7 +189,7 @@ H.264 and ProRes come out tagged BT.709, limited range. ProRes 4444, VP9 and PNG
 | Media | `Image`, `Video`, `Audio`, font loading, `useHold` to delay a capture |
 | Output | PNG stills, H.264, ProRes 422 and 4444, VP9 with alpha, PNG sequences |
 | Rendering | parallel tabs, progress reporting, cancellation with `AbortSignal` |
-| CLI | `kadra render`, `kadra still`, `kadra preview`, `kadra browser install` |
+| CLI | `kadra render`, `kadra still`, `kadra compositions`, `kadra preview`, `kadra browser install` |
 | Preview | pick a composition, scrub frame by frame, edit props in the browser |
 
 After 0.1: a real-time player with sound, volume curves, transitions, captions, 3D and Lottie as separate modules, and Windows in CI.
@@ -191,7 +209,8 @@ After 0.1: a real-time player with sound, volume curves, transitions, captions, 
 - [x] Bundling, the local server and `renderStill`, tested against golden frames
 - [x] Media: images, fonts, the video frame server, audio clips
 - [x] `renderVideo`: parallel tabs, codecs, alpha, audio mix, progress, cancellation
-- [ ] CLI and browser preview
+- [x] CLI: `render`, `still`, `compositions`, `browser install`, with the README's quick start checked in CI
+- [ ] Browser preview with hot reload
 - [ ] Documentation and the 0.1 release on npm
 
 ## Contributing
