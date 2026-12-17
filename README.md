@@ -91,7 +91,7 @@ try {
 
 1. **Bundle.** `bundle()` builds your entry file with Vite into a temporary folder and deletes it on `dispose()`.
 2. **Serve locally.** A server on `127.0.0.1`, with a random port and an access token, serves the bundle, the asset folders you declare and decoded video frames. Nothing is exposed to the network.
-3. **Drive Chrome.** Chrome Headless Shell runs as a separate process. kadra talks to it over the Chrome DevTools Protocol with the WebSocket client built into Node, without puppeteer.
+3. **Drive Chrome.** Chrome Headless Shell runs as a separate process, pinned to one version so a frame looks the same on every machine. kadra talks to it over the Chrome DevTools Protocol through a private pipe, without puppeteer and without opening a debugging port.
 4. **Seek, wait, capture.** For each frame, the page receives the frame number, React renders the scene, and kadra waits for the readiness rule before taking the screenshot. When the output has alpha, the page background is transparent.
 5. **Decode video with ffmpeg.** A `<Video>` asks the frame server for its frame: ffmpeg decodes the source in order to RGBA, and the page draws it on a canvas. Seeking backwards or far ahead restarts the decoder with `-ss`.
 6. **Encode in order.** Several tabs render in parallel, and a reorder buffer feeds the frames to a single ffmpeg process in the right order.
@@ -116,14 +116,14 @@ After 0.1: a real-time player with sound, volume curves, transitions, captions, 
 
 - Node.js 22.18 or newer
 - ffmpeg on your `PATH`. kadra runs it as an external process and doesn't bundle it.
-- Chrome Headless Shell, downloaded with `kadra browser install`
+- Chrome Headless Shell, downloaded with `kadra browser install` into your user cache or into the project
 - macOS or Linux. Windows support comes after 0.1; the code is written to be cross-platform from the start.
 
 ## Roadmap
 
 - [x] Repository, CI, license and DCO checks
 - [x] Scene core: compositions, sequences, layers, frame clock, animation, readiness rule
-- [ ] Browser: installing and launching Chrome Headless Shell, CDP client, transparent capture
+- [x] Browser: installing and launching Chrome Headless Shell, CDP client, transparent capture
 - [ ] Bundling, the local server and `renderStill`, tested against golden frames
 - [ ] Media: images, fonts, the video frame server, audio
 - [ ] `renderVideo`: parallel tabs, codecs, alpha, audio mix, progress, cancellation

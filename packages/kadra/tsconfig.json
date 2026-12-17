@@ -5,5 +5,7 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "types": []
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx"]
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  // Node code has its own project: Node types in scenes would hide code that breaks in Chrome.
+  "exclude": ["src/node"]
 }

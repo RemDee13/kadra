@@ -52,6 +52,16 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/kadra-cache
+          key: chrome-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/kadra/src/node/browser/install.ts') }}
+      # Ubuntu 24.04 blocks the unprivileged user namespaces that Chrome's sandbox needs.
+      - if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: pnpm test:browser
+        env:
+          KADRA_CACHE_DIR: ${{ runner.temp }}/kadra-cache
 
   dco:
     name: DCO sign-off

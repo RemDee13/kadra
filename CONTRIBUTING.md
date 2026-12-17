@@ -44,6 +44,14 @@ pnpm check
 
 `pnpm check` runs the formatter check, lint, type check, tests and the license check, the same as CI.
 
+Tests that need a real browser live in `*.browser.test.ts` and run separately:
+
+```bash
+pnpm test:browser
+```
+
+The first run downloads Chrome Headless Shell (about 200 MB unpacked) into your user cache; set `KADRA_CACHE_DIR` to put it somewhere else.
+
 ## Commits and pull requests
 
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`.
