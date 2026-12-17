@@ -1,0 +1,119 @@
+import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { renderProcesses, runKadra, startKadra } from '../testing/cli.ts';
+import { decodePng, pixelAt } from '../testing/png.ts';
+
+const examples = path.resolve(import.meta.dirname, '../../../../../examples');
+
+describe('kadra command', () => {
+  let out: string;
+
+  beforeAll(async () => {
+    out = await mkdtemp(path.join(tmpdir(), 'kadra-cli-'));
+  });
+
+  afterAll(async () => {
+    await rm(out, { recursive: true, force: true });
+  });
+
+  it('lists compositions, as JSON too', async () => {
+    const text = await runKadra(['compositions', 'hello-world/index.tsx'], examples);
+    expect(text).toMatchObject({
+      code: 0,
+      stdout: 'hello-world  1280×720  30 fps  90 frames (3.00 s)\n',
+    });
+    const json = await runKadra(['compositions', 'lower-third/index.tsx', '--json'], examples);
+    const list = z
+      .array(z.object({ id: z.string(), metadata: z.object({ durationInFrames: z.number() }) }))
+      .parse(JSON.parse(json.stdout));
+    expect(list.map(({ id }) => id)).toEqual(['lower-third']);
+    expect(list[0]?.metadata.durationInFrames).toBe(150);
+  });
+
+  it('renders a still with props', async () => {
+    const output = path.join(out, 'plate.png');
+    const result = await runKadra(
+      [
+        'still',
+        'hello-world/index.tsx',
+        'hello-world',
+        output,
+        '--frame',
+        '45',
+        '--props',
+        '{"title":"CLI"}',
+      ],
+      examples,
+    );
+    expect(result).toMatchObject({ code: 0, stdout: `${output}: frame 45 of hello-world\n` });
+    const image = decodePng(await readFile(output));
+    expect([image.width, image.height]).toEqual([1280, 720]);
+    expect(pixelAt(image, 0, 0)[3]).toBe(255);
+  });
+
+  it('renders part of a video and reports it', async () => {
+    const output = path.join(out, 'part.mp4');
+    const result = await runKadra(
+      [
+        'render',
+        'hello-world/index.tsx',
+        'hello-world',
+        output,
+        '--from',
+        '30',
+        '--duration',
+        '20',
+        '--concurrency',
+        '2',
+      ],
+      examples,
+    );
+    expect(result.code).toBe(0);
+    expect(result.stdout).toMatch(
+      new RegExp(
+        `^${output.replaceAll('.', '\\.')}: 20 frames, 1280×720, 30 fps, no sound, in \\d+ s\\n$`,
+      ),
+    );
+    expect(result.stderr).toContain('hello-world: 20/20 frames (100%)');
+    expect((await stat(output)).size).toBeGreaterThan(0);
+  });
+
+  it('fails with one line for a project mistake', async () => {
+    const result = await runKadra(
+      ['render', 'hello-world/index.tsx', 'nope', path.join(out, 'x.mp4')],
+      examples,
+    );
+    expect(result).toMatchObject({
+      code: 1,
+      stdout: '',
+      stderr: 'kadra: No composition "nope"; the project has "hello-world"\n',
+    });
+  });
+
+  it('stops on Ctrl+C, deletes the unfinished file and leaves no programs running', async () => {
+    const dir = await mkdtemp(path.join(out, 'stopped-'));
+    const before = new Set(await renderProcesses());
+    const run = startKadra(
+      [
+        'render',
+        'hello-world/index.tsx',
+        'hello-world',
+        path.join(dir, 'stopped.mp4'),
+        '--concurrency',
+        '2',
+      ],
+      examples,
+    );
+    await run.waitForStderr('(10%)');
+    run.child.kill('SIGINT');
+    const result = await run.done;
+    expect(result.code).toBe(130);
+    expect(result.stderr).toMatch(/Stopped\.\n$/);
+    expect(await readdir(dir)).toEqual([]);
+    const left = (await renderProcesses()).filter((pid) => !before.has(pid));
+    expect(left).toEqual([]);
+  });
+});
