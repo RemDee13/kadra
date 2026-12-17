@@ -9,6 +9,7 @@ reference frames in `golden/`.
 | `hello-world` | `interpolate` with easing, layers, props |
 | `lower-third` | `keyframes`, nested `Sequence`s, a name plate over footage |
 | `alpha-overlay` | a transparent background, for overlays rendered with alpha |
+| `video-with-title` | `<Video>` with a volume fade, `useFonts`, a title over the clip |
 
 Render a frame of one:
 
@@ -24,6 +25,8 @@ try {
 ```
 
 `fixtures/` holds projects for kadra's own tests; they are not meant as examples.
+`fixtures/fonts/` has Roboto Slab, under the Apache License 2.0 in its `LICENSE.txt`.
+The clip in `video-with-title` is ffmpeg's `testsrc2` pattern with a 440 Hz tone.
 
 ## Reference frames
 

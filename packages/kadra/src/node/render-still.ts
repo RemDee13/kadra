@@ -55,6 +55,17 @@ const PageResult = z.union([
   z.object({ ok: z.literal(true), value: z.unknown() }),
   z.object({ ok: z.literal(false), error: z.string() }),
 ]);
+const ShownFrame = z.object({
+  sounds: z.array(
+    z.object({
+      id: z.string(),
+      src: z.string(),
+      sourceTime: z.number(),
+      speed: z.number(),
+      volume: z.number(),
+    }),
+  ),
+});
 const StartupState = z.object({ ready: z.boolean(), error: z.string().nullable() });
 const STARTUP_TIMEOUT_MS = 30_000;
 /** Matches DEFAULT_HOLD_TIMEOUT_MS of the render page. */
@@ -76,11 +87,18 @@ export async function renderStill(options: RenderStillOptions): Promise<Buffer> 
     // The page gives up on a hold itself and says which one; the command timeout only
     // catches a page that stopped answering. JSON has no Infinity, and the page caps its
     // timer at the same longest delay anyway.
-    await callPage(
-      page,
-      'show',
-      [options.composition, props, frame, { holdTimeoutMs: Math.min(holdTimeoutMs, MAX_DELAY_MS) }],
-      holdTimeoutMs + PAGE_MARGIN_MS,
+    ShownFrame.parse(
+      await callPage(
+        page,
+        'show',
+        [
+          options.composition,
+          props,
+          frame,
+          { holdTimeoutMs: Math.min(holdTimeoutMs, MAX_DELAY_MS) },
+        ],
+        holdTimeoutMs + PAGE_MARGIN_MS,
+      ),
     );
     const png = await page.screenshot({ alpha: options.alpha === true });
     if (options.output !== undefined) {
