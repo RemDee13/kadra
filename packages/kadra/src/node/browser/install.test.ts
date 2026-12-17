@@ -69,7 +69,7 @@ describe('resolveBrowser', () => {
   it('says where it looked and how to install Chrome', () => {
     expect(() => resolveBrowser({ cacheDir: emptyCache })).toThrow(
       `Chrome Headless Shell ${CHROME_VERSION} is not installed (looked in ${emptyCache}). ` +
-        'Install it with `npx kadra browser install`, or installBrowser() from @kadra/core/node.',
+        'Install it with `npx kadra browser install`, or installBrowser() from kadra-video/node.',
     );
   });
 

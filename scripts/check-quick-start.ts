@@ -31,7 +31,7 @@ export function quickStart(markdown: string): { scenes: string; commands: string
     .filter((block) => block.lang === 'bash')
     .flatMap((block) => block.code.split('\n'))
     .map((line) => line.replace(/\s+#.*$/, '').trim())
-    .filter((line) => line.startsWith('npm install @kadra/core') || line.startsWith('npx kadra '));
+    .filter((line) => line.startsWith('npm install kadra-video') || line.startsWith('npx kadra '));
   if (!commands.some((line) => line.startsWith('npx kadra render'))) {
     throw new Error('The README has no "npx kadra render" line');
   }
@@ -71,8 +71,8 @@ async function main(): Promise<void> {
   const dir = await mkdtemp(path.join(tmpdir(), 'kadra-quick-start-'));
   try {
     console.log(`Quick start in ${dir}`);
-    run('pnpm', ['--filter', '@kadra/core', 'build'], { cwd: root });
-    run('pnpm', ['--filter', '@kadra/core', 'pack', '--pack-destination', dir], { cwd: root });
+    run('pnpm', ['--filter', 'kadra-video', 'build'], { cwd: root });
+    run('pnpm', ['--filter', 'kadra-video', 'pack', '--pack-destination', dir], { cwd: root });
     const tarball = (await readdir(dir)).find((name) => name.endsWith('.tgz'));
     if (!tarball) throw new Error('pnpm pack wrote no tarball');
     await writeFile(
@@ -86,7 +86,7 @@ async function main(): Promise<void> {
     );
     for (const command of commands) {
       // The packed kadra stands in for the one on npm, with the React kadra is tested with.
-      const line = command.startsWith('npm install @kadra/core')
+      const line = command.startsWith('npm install kadra-video')
         ? `npm install --no-audit --no-fund ./${tarball} react@${manifest.devDependencies.react ?? ''} react-dom@${manifest.devDependencies['react-dom'] ?? ''}`
         : command;
       run('sh', ['-c', line], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] });

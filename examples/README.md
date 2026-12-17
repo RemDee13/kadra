@@ -15,7 +15,7 @@ the same frames of the video.
 Render a frame of one, then all of it:
 
 ```ts
-import { bundle, renderStill, renderVideo } from '@kadra/core/node';
+import { bundle, renderStill, renderVideo } from 'kadra-video/node';
 
 const site = await bundle({ entry: 'examples/lower-third/index.tsx' });
 try {

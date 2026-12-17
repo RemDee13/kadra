@@ -50,7 +50,7 @@ Tests that need a real browser live in `*.browser.test.ts`, and tests that need 
 pnpm test:browser
 ```
 
-The command builds the package first, because the projects it renders import the built `@kadra/core`, and then runs `kadra browser install`: the first time, it downloads Chrome Headless Shell (about 200 MB unpacked) into your user cache. Set `KADRA_CACHE_DIR` to put it somewhere else.
+The command builds the package first, because the projects it renders import the built `kadra-video`, and then runs `kadra browser install`: the first time, it downloads Chrome Headless Shell (about 200 MB unpacked) into your user cache. Set `KADRA_CACHE_DIR` to put it somewhere else.
 
 These tests also render frames of the projects in `examples/` and compare them with the reference frames in `examples/golden/<platform>/`. If your change is meant to alter frames, render new references and look at every changed image before you commit it:
 

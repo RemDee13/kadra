@@ -7,7 +7,7 @@ import {
   Sequence,
   useFrame,
   useHold,
-} from '@kadra/core';
+} from 'kadra-video';
 
 // Small projects for the video render tests of kadra, not examples to copy.
 

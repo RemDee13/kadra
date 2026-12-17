@@ -9,7 +9,7 @@ import {
   type Browser,
   type Codec,
   type Site,
-} from '@kadra/core/node';
+} from 'kadra-video/node';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { decodeFrames } from '../packages/kadra/src/node/testing/ffmpeg.ts';
 import { decodePng } from '../packages/kadra/src/node/testing/png.ts';

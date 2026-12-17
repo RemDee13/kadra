@@ -224,7 +224,7 @@ importers:
 
   examples:
     dependencies:
-      '@kadra/core':
+      kadra-video:
         specifier: workspace:*
         version: link:../packages/kadra
       react:

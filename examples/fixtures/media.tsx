@@ -10,7 +10,7 @@ import {
   useImage,
   useVideoFrame,
   Video,
-} from '@kadra/core';
+} from 'kadra-video';
 import robotoSlab from './fonts/RobotoSlab-Variable.ttf';
 
 // Small projects for the media tests of kadra, not examples to copy.

@@ -1,4 +1,4 @@
-import { defineComposition, keyframes, Layer, Sequence, useFrame } from '@kadra/core';
+import { defineComposition, keyframes, Layer, Sequence, useFrame } from 'kadra-video';
 
 interface LowerThirdProps {
   name: string;

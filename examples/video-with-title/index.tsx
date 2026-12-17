@@ -6,7 +6,7 @@ import {
   useFonts,
   useFrame,
   Video,
-} from '@kadra/core';
+} from 'kadra-video';
 import robotoSlab from '../fixtures/fonts/RobotoSlab-Variable.ttf';
 import clip from './clip.mp4';
 

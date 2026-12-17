@@ -102,7 +102,7 @@ async function buildBundle(entry: string, outDir: string): Promise<string[]> {
       esbuild: { jsx: 'automatic' },
       // The render page and the scenes must share one React and one kadra, or the
       // scenes would not see the frame the page sets.
-      resolve: { dedupe: ['react', 'react-dom', '@kadra/core'] },
+      resolve: { dedupe: ['react', 'react-dom', 'kadra-video'] },
       build: {
         outDir,
         emptyOutDir: false,
@@ -145,7 +145,7 @@ function entryPlugin(entry: string): Plugin {
       if (id !== RESOLVED_ENTRY_ID) return undefined;
       return [
         `import compositions from ${JSON.stringify(normalizePath(entry))};`,
-        `import { startRenderPage } from '@kadra/core/internal/page';`,
+        `import { startRenderPage } from 'kadra-video/internal/page';`,
         `startRenderPage(compositions);`,
       ].join('\n');
     },

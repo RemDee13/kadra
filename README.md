@@ -16,7 +16,7 @@ kadra is a TypeScript library for making videos with code. You describe a video 
 kadra needs Node.js 22.18 or newer and ffmpeg on your `PATH`. In a project folder:
 
 ```bash
-npm install @kadra/core react react-dom
+npm install kadra-video react react-dom
 npx kadra browser install   # Chrome Headless Shell, once per machine
 ```
 
@@ -24,7 +24,7 @@ A composition is a React component plus its size, frame rate and length. Inside 
 
 ```tsx
 // scenes.tsx
-import { defineComposition, interpolate, Layer, Sequence, Video, useFrame } from '@kadra/core';
+import { defineComposition, interpolate, Layer, Sequence, Video, useFrame } from 'kadra-video';
 import clip from './clip.mp4';
 
 function Title({ text }: { text: string }) {
@@ -71,7 +71,7 @@ npx kadra render scenes.tsx intro out/intro.mp4 --props '{"title":"Episode 12"}'
 Or from your own Node code:
 
 ```ts
-import { bundle, renderVideo } from '@kadra/core/node';
+import { bundle, renderVideo } from 'kadra-video/node';
 
 const site = await bundle({ entry: 'scenes.tsx' });
 try {
@@ -104,7 +104,7 @@ try {
 `bundle()` and `renderStill()` render any frame of a composition to PNG, with or without alpha. This frame comes from [`examples/lower-third`](examples/lower-third/index.tsx):
 
 ```ts
-import { bundle, renderStill } from '@kadra/core/node';
+import { bundle, renderStill } from 'kadra-video/node';
 
 const site = await bundle({ entry: 'examples/lower-third/index.tsx' });
 try {
@@ -121,7 +121,7 @@ try {
 Scenes can show images, web fonts and video. `<Video>` draws the frames ffmpeg decodes, the same bytes a plain ffmpeg render of the clip gives, and the frame waits until its images, fonts and video frames are in. This frame comes from [`examples/video-with-title`](examples/video-with-title/index.tsx):
 
 ```tsx
-import { useFonts, Video } from '@kadra/core';
+import { useFonts, Video } from 'kadra-video';
 import clip from './clip.mp4';
 import robotoSlab from './RobotoSlab-Variable.ttf';
 
@@ -145,7 +145,7 @@ Files outside the project come from asset roots: `bundle({ assetRoots: { footage
 `renderVideo()` renders a whole composition, or a range of it, to a file. Several tabs draw frames at once, and the frames reach ffmpeg in order. `<Audio>` and the sound of `<Video>` are mixed into the file, to the sample, with their volume frame by frame:
 
 ```ts
-import { bundle, renderVideo } from '@kadra/core/node';
+import { bundle, renderVideo } from 'kadra-video/node';
 
 const site = await bundle({ entry: 'examples/video-with-title/index.tsx' });
 try {
