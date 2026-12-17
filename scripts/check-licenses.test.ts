@@ -54,6 +54,27 @@ describe('findViolations', () => {
     ]);
   });
 
+  it('allows an exception only under the license it was approved with', () => {
+    const violations = findViolations({
+      'CC-BY-4.0': [{ name: 'caniuse-lite', versions: ['1.0.30001834'], license: 'CC-BY-4.0' }],
+      'CC-BY-SA-4.0': [
+        { name: 'caniuse-lite', versions: ['2.0.0'], license: 'CC-BY-SA-4.0' },
+        { name: 'other-data', versions: ['1.0.0'], license: 'CC-BY-SA-4.0' },
+      ],
+    });
+    expect(violations).toEqual([
+      { name: 'caniuse-lite', versions: ['2.0.0'], license: 'CC-BY-SA-4.0' },
+      { name: 'other-data', versions: ['1.0.0'], license: 'CC-BY-SA-4.0' },
+    ]);
+  });
+
+  it('does not inherit exceptions from Object.prototype', () => {
+    const violations = findViolations({
+      Unknown: [{ name: 'constructor', versions: ['1.0.0'], license: 'Unknown' }],
+    });
+    expect(violations).toHaveLength(1);
+  });
+
   it('passes a report with allowed licenses only', () => {
     const violations = findViolations({
       MIT: [{ name: 'zod', versions: ['4.6.7'], license: 'MIT' }],

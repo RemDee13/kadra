@@ -12,6 +12,15 @@ const ALLOWED_LICENSES: ReadonlySet<string> = new Set([
   'ISC',
 ]);
 
+// Dev-only packages outside the policy, each allowed only under the license it had when
+// approved: a relicensed release fails the check again.
+export const LICENSE_EXCEPTIONS: Readonly<Record<string, { license: string; reason: string }>> = {
+  'caniuse-lite': {
+    license: 'CC-BY-4.0',
+    reason: 'browser support data; reaches only the lint toolchain via eslint-plugin-react-hooks',
+  },
+};
+
 const LicenseReportSchema = z.record(
   z.string(),
   z.array(
@@ -101,6 +110,10 @@ export function findViolations(report: LicenseReport): Violation[] {
   const violations: Violation[] = [];
   for (const packages of Object.values(report)) {
     for (const pkg of packages) {
+      const exception = Object.hasOwn(LICENSE_EXCEPTIONS, pkg.name)
+        ? LICENSE_EXCEPTIONS[pkg.name]
+        : undefined;
+      if (exception?.license === pkg.license) continue;
       if (!isAllowedLicense(pkg.license)) {
         violations.push({ name: pkg.name, versions: pkg.versions, license: pkg.license });
       }
