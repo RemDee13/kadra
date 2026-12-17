@@ -19,6 +19,7 @@ const examples = [
   { name: 'hello-world', frames: [15, 45, 89] },
   { name: 'lower-third', frames: [25, 60, 130] },
   { name: 'alpha-overlay', frames: [6, 30], alpha: true },
+  { name: 'video-with-title', frames: [10, 45, 89] },
 ];
 
 let browser: Browser;

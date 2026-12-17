@@ -7,7 +7,7 @@
 </p>
 
 > [!WARNING]
-> **kadra is in early development.** Nothing is on npm yet. Today kadra renders single frames of a composition to PNG; video output and media come next. The code on this page shows the API planned for 0.1, and it will change while the library is being built. The [roadmap](#roadmap) shows where things stand.
+> **kadra is in early development.** Nothing is on npm yet. Today kadra renders single frames of a composition to PNG, with images, fonts and video in them; video output comes next. The code on this page shows the API planned for 0.1, and it will change while the library is being built. The [roadmap](#roadmap) shows where things stand.
 
 kadra is a TypeScript library for making videos with code. You describe a video as React components, kadra opens them in headless Chrome, captures every frame and hands the frames to ffmpeg. The name comes from *кадр*, Russian for “frame”.
 
@@ -102,6 +102,30 @@ try {
   <img src="./examples/golden/darwin/lower-third-0060.png" width="100%" alt="A frame rendered by kadra: a name plate reading “Anna Petrova, Lead engineer” over a blue gradient.">
 </p>
 
+Scenes can show images, web fonts and video. `<Video>` draws the frames ffmpeg decodes, the same bytes a plain ffmpeg render of the clip gives, and the frame waits until its images, fonts and video frames are in. This frame comes from [`examples/video-with-title`](examples/video-with-title/index.tsx):
+
+```tsx
+import { useFonts, Video } from 'kadra';
+import clip from './clip.mp4';
+import robotoSlab from './RobotoSlab-Variable.ttf';
+
+function Scene() {
+  useFonts([{ family: 'Roboto Slab', src: robotoSlab, weight: '100 900' }]);
+  return (
+    <>
+      <Video src={clip} volume={(frame) => Math.min(1, frame / 15)} style={{ objectFit: 'cover' }} />
+      <h1 style={{ fontFamily: '"Roboto Slab"' }}>Frame-exact video</h1>
+    </>
+  );
+}
+```
+
+<p align="center">
+  <img src="./examples/golden/darwin/video-with-title-0045.png" width="100%" alt="A frame rendered by kadra: frame 45 of a colour-bar test clip, with the title “Frame-exact video” in Roboto Slab over it.">
+</p>
+
+Files outside the project come from asset roots: `bundle({ assetRoots: { footage: '/data/footage' } })` serves them, and `assetUrl('footage', 'day 1/clip.mp4')` gives their URL in a scene. `<Audio>` and the sound of `<Video>` are collected for every frame; mixing them into the file comes with `renderVideo`.
+
 ## How it works
 
 <p align="center">
@@ -144,7 +168,7 @@ After 0.1: a real-time player with sound, volume curves, transitions, captions, 
 - [x] Scene core: compositions, sequences, layers, frame clock, animation, readiness rule
 - [x] Browser: installing and launching Chrome Headless Shell, CDP client, transparent capture
 - [x] Bundling, the local server and `renderStill`, tested against golden frames
-- [ ] Media: images, fonts, the video frame server, audio
+- [x] Media: images, fonts, the video frame server, audio clips
 - [ ] `renderVideo`: parallel tabs, codecs, alpha, audio mix, progress, cancellation
 - [ ] CLI and browser preview
 - [ ] Documentation and the 0.1 release on npm

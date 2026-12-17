@@ -4,9 +4,14 @@ import type { Composition, CompositionMetadata } from '../timeline/composition.t
 import { assertFrameInRange, FrameRoot, frameError as toFrameError } from './frame-root.tsx';
 import { HoldRegistry } from './holds.ts';
 import { pageEnvironment, waitUntilReady } from './ready.ts';
+import { SoundRegistry, type SoundEntry } from './sounds.ts';
 
 /** What every call from Node returns: errors travel as text, the page keeps running. */
 export type PageResult<T> = { ok: true; value: T } | { ok: false; error: string };
+
+export interface ShownFrame {
+  sounds: SoundEntry[];
+}
 
 export interface CompositionInfo {
   id: string;
@@ -17,13 +22,13 @@ export interface CompositionInfo {
 export interface RenderPage {
   compositions(): PageResult<CompositionInfo[]>;
   metadata(id: string, props: object): Promise<PageResult<CompositionMetadata>>;
-  /** Draws `frame` and resolves once it can be captured. */
+  /** Draws `frame` and resolves once it can be captured, with the sounds it plays. */
   show(
     id: string,
     props: object,
     frame: number,
     options: { holdTimeoutMs?: number },
-  ): Promise<PageResult<null>>;
+  ): Promise<PageResult<ShownFrame>>;
 }
 
 declare global {
@@ -41,6 +46,7 @@ export function startRenderPage(exported: unknown): void {
   const container = document.getElementById('root');
   if (!container) throw new Error('The render page has no #root element');
   const holds = new HoldRegistry();
+  const sounds = new SoundRegistry();
   let uncaught: unknown;
   const root = createRoot(container, {
     // FrameRoot's error boundary reports these through onError.
@@ -90,6 +96,7 @@ export function startRenderPage(exported: unknown): void {
               metadata={metadata}
               frame={frame}
               holds={holds}
+              sounds={sounds}
               onError={(error) => {
                 frameError ??= error;
               }}
@@ -106,7 +113,7 @@ export function startRenderPage(exported: unknown): void {
         }
         // A component may fail after it loaded something, while the page was waiting.
         if (failure() !== undefined) throw failure();
-        return null;
+        return { sounds: sounds.list() };
       }),
   };
 }
