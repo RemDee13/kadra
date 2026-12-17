@@ -58,6 +58,12 @@ These tests also render frames of the projects in `examples/` and compare them w
 KADRA_UPDATE_GOLDEN=1 pnpm test:browser
 ```
 
+CI also follows the quick start of the README in an empty folder: it packs `kadra` as for npm, installs it with npm, and runs the README's scene and `npx kadra render` line. If you change that part of the README, run it locally too; it needs the network:
+
+```bash
+pnpm check:quick-start
+```
+
 A frame that does not match is written to `out/golden-actual/`; in CI it is uploaded as an artifact of the failed job, which is also how Linux references are made on a Mac.
 
 ## Commits and pull requests
