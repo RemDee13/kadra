@@ -21,11 +21,14 @@ export interface MediaInfo {
   duration: number | undefined;
   video: VideoStreamInfo | undefined;
   hasAudio: boolean;
+  /** Channels of the first sound track. */
+  audioChannels: number | undefined;
 }
 
 const Stream = z.object({
   codec_type: z.string(),
   codec_name: z.string().optional(),
+  channels: z.number().optional(),
   height: z.number().optional(),
   pix_fmt: z.string().optional(),
   color_space: z.string().optional(),
@@ -94,6 +97,7 @@ export function parseProbe(json: unknown): MediaInfo {
     duration: Number.isFinite(duration) && duration > 0 ? duration : undefined,
     video: info,
     hasAudio: probe.streams.some((stream) => stream.codec_type === 'audio'),
+    audioChannels: probe.streams.find((stream) => stream.codec_type === 'audio')?.channels,
   };
 }
 

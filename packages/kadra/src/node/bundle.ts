@@ -16,6 +16,21 @@ export interface BundleOptions {
   ffprobePath?: string | undefined;
 }
 
+/** What renders need from a site beyond its public face. */
+export interface SiteInternals {
+  readonly ffmpegPath: string;
+  readonly frames: FrameServer;
+  resolveUrl(url: string): Promise<string | undefined>;
+}
+
+const internals = new WeakMap<Site, SiteInternals>();
+
+export function siteInternals(site: Site): SiteInternals {
+  const found = internals.get(site);
+  if (!found) throw new TypeError('Not a site made by bundle()');
+  return found;
+}
+
 /** A built project, served to Chrome until `dispose()`. */
 export interface Site {
   /** The render page. */
@@ -51,7 +66,7 @@ export async function bundle(options: BundleOptions): Promise<Site> {
   }
   const running = server;
   let disposing: Promise<void> | undefined;
-  return {
+  const site: Site = {
     url: running.url,
     dir,
     dispose() {
@@ -61,6 +76,12 @@ export async function bundle(options: BundleOptions): Promise<Site> {
       return disposing;
     },
   };
+  internals.set(site, {
+    ffmpegPath: options.ffmpegPath ?? 'ffmpeg',
+    frames: videoFrames,
+    resolveUrl: (url) => running.resolveUrl(url),
+  });
+  return site;
 }
 
 /** Returns the CSS files the entry needs, relative to `outDir`. */

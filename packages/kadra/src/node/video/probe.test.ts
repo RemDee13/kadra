@@ -36,13 +36,14 @@ describe('parseProbe', () => {
           color_space: 'bt709',
           avg_frame_rate: '30000/1001',
         },
-        { codec_type: 'audio', codec_name: 'aac' },
+        { codec_type: 'audio', codec_name: 'aac', channels: 2 },
       ],
       format: { duration: '12.5' },
     });
     expect(info).toEqual({
       duration: 12.5,
       hasAudio: true,
+      audioChannels: 2,
       video: {
         color: { matrix: 'bt709', range: 'tv' },
         alpha: false,
@@ -71,6 +72,7 @@ describe('parseProbe', () => {
       duration: undefined,
       video: undefined,
       hasAudio: true,
+      audioChannels: undefined,
     });
     expect(
       parseProbe({ streams: [{ codec_type: 'video', r_frame_rate: '0/0' }] }).video?.frameRate,

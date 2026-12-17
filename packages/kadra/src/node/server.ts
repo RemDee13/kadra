@@ -67,6 +67,8 @@ export interface ServerOptions {
 export interface Server {
   /** `http://127.0.0.1:<port>/<token>/`, which serves `index.html`. */
   readonly url: string;
+  /** The file behind a URL this server serves; `undefined` for any other URL. */
+  resolveUrl(url: string): Promise<string | undefined>;
   close(): Promise<void>;
 }
 
@@ -120,8 +122,13 @@ export async function startServer(options: ServerOptions): Promise<Server> {
   const address = server.address();
   if (address === null || typeof address === 'string') throw new Error('Server has no port');
   origin = `http://127.0.0.1:${String(address.port)}`;
+  const resolveUrl = async (url: string) => {
+    const file = await resolveOwnUrl(options.siteDir, roots, origin, token, url);
+    return file === 'foreign' ? undefined : file?.path;
+  };
   return {
     url: `${origin}/${token}/`,
+    resolveUrl,
     close: () =>
       new Promise<void>((resolve, reject) => {
         server.closeAllConnections();
@@ -203,6 +210,25 @@ async function resolveServedFile(
   return resolveFileInRoot(siteDir, rest.length === 0 ? ['index.html'] : rest);
 }
 
+/** The file behind a URL of this server, or `'foreign'` for a URL it does not serve. */
+async function resolveOwnUrl(
+  siteDir: string,
+  roots: AssetRoots,
+  origin: string,
+  token: string,
+  src: string,
+): Promise<{ path: string; size: number } | 'foreign' | undefined> {
+  let source: URL;
+  try {
+    source = new URL(src);
+  } catch {
+    return 'foreign';
+  }
+  const segments = source.origin === origin ? decodeSegments(source.pathname) : undefined;
+  if (segments?.[0] !== token) return 'foreign';
+  return resolveServedFile(siteDir, roots, segments.slice(1));
+}
+
 async function sendVideoFrame(
   options: ServerOptions,
   roots: AssetRoots,
@@ -218,19 +244,11 @@ async function sendVideoFrame(
   const before = Number(url.searchParams.get('before'));
   // The page sends the URL it would load the file from; only files this server serves
   // can be decoded, so a scene cannot make ffmpeg read anything else.
-  let source: URL;
-  try {
-    source = new URL(src);
-  } catch {
-    fail(400, `Not a URL: ${src}`);
-    return;
-  }
-  const segments = source.origin === url.origin ? decodeSegments(source.pathname) : undefined;
-  if (segments?.[0] !== token) {
+  const file = await resolveOwnUrl(options.siteDir, roots, url.origin, token, src);
+  if (file === 'foreign') {
     fail(400, `${src} is not served by kadra: use assetUrl() or import the file`);
     return;
   }
-  const file = await resolveServedFile(options.siteDir, roots, segments.slice(1));
   if (!file) {
     fail(404, `No file at ${src}`);
     return;

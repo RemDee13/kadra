@@ -9,6 +9,12 @@ export interface PageSize {
 export interface ScreenshotOptions {
   /** Transparent where the page has no background; otherwise the page is on white. */
   alpha?: boolean | undefined;
+  /** Default: `'png'`. JPEG is lossy and has no alpha. */
+  format?: 'png' | 'jpeg' | undefined;
+  /** JPEG quality, 0 to 100. Default: 90. */
+  quality?: number | undefined;
+  /** Compress faster and less, for frames that are decoded again at once. */
+  fast?: boolean | undefined;
 }
 
 /** One tab, sized to one frame. */
@@ -21,7 +27,7 @@ export interface Page {
   goto(url: string): Promise<void>;
   /** Runs `expression` in the page, awaits it, and returns the result as JSON data. */
   evaluate(expression: string, options?: EvaluateOptions): Promise<unknown>;
-  /** The whole page as a PNG of exactly the page size. */
+  /** The whole page as a PNG, or a JPEG if asked, of exactly the page size. */
   screenshot(options?: ScreenshotOptions): Promise<Buffer>;
   close(): Promise<void>;
 }
@@ -160,9 +166,16 @@ class ChromePage implements Page {
       );
       this.#transparent = transparent;
     }
+    const format = options.format ?? 'png';
     const { data } = await this.#send(
       'Page.captureScreenshot',
-      { format: 'png', fromSurface: true, captureBeyondViewport: false },
+      {
+        format,
+        ...(format === 'jpeg' ? { quality: options.quality ?? 90 } : {}),
+        ...(options.fast === true ? { optimizeForSpeed: true } : {}),
+        fromSurface: true,
+        captureBeyondViewport: false,
+      },
       Captured,
     );
     return Buffer.from(data, 'base64');
@@ -171,6 +184,8 @@ class ChromePage implements Page {
   async close(): Promise<void> {
     if (this.#closed) return;
     this.#closed = true;
+    // A frame waiting on a hold would otherwise keep its caller waiting until it times out.
+    this.#connection.cancelSession(this.#sessionId, 'the page was closed');
     await this.#connection.send('Target.closeTarget', { targetId: this.#targetId }, NoResult);
   }
 
