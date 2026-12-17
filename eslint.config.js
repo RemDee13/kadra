@@ -44,7 +44,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['packages/*/src/**/*.{ts,tsx}'],
+    files: ['packages/*/src/**/*.{ts,tsx}', 'examples/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended],
   },
   {

@@ -87,6 +87,15 @@ describe('CdpConnection', () => {
     );
   });
 
+  it('waits without a timer when a command has no time limit', async () => {
+    const chrome = new FakeChrome();
+    const cdp = new CdpConnection(chrome, { timeoutMs: 10 });
+    const result = cdp.send('Runtime.evaluate', {}, NoResult, { timeoutMs: Infinity });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    chrome.reply({ id: 1, result: { done: true } });
+    await expect(result).resolves.toEqual({ done: true });
+  });
+
   it('delivers events with their session until unsubscribed', () => {
     const chrome = new FakeChrome();
     const cdp = new CdpConnection(chrome);

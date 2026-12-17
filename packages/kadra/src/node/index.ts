@@ -11,3 +11,14 @@ export {
 } from './browser/install.ts';
 export { launchBrowser, type Browser, type LaunchBrowserOptions } from './browser/launch.ts';
 export type { Page, PageSize, ScreenshotOptions } from './browser/page.ts';
+export { bundle, type BundleOptions, type Site } from './bundle.ts';
+export {
+  listCompositions,
+  renderStill,
+  type BrowserChoice,
+  type CompositionMetadata,
+  type CompositionProps,
+  type CompositionSummary,
+  type RenderStillOptions,
+} from './render-still.ts';
+export type { AssetRoots } from './server.ts';

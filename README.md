@@ -7,7 +7,7 @@
 </p>
 
 > [!WARNING]
-> **kadra is in early development.** Nothing is on npm yet. The code on this page shows the API planned for 0.1, and it will change while the library is being built. The [roadmap](#roadmap) shows where things stand.
+> **kadra is in early development.** Nothing is on npm yet. Today kadra renders single frames of a composition to PNG; video output and media come next. The code on this page shows the API planned for 0.1, and it will change while the library is being built. The [roadmap](#roadmap) shows where things stand.
 
 kadra is a TypeScript library for making videos with code. You describe a video as React components, kadra opens them in headless Chrome, captures every frame and hands the frames to ffmpeg. The name comes from *кадр*, Russian for “frame”.
 
@@ -83,6 +83,25 @@ try {
 - **Local by design.** Renders run on your machine or your server, with no accounts, license keys or cloud services.
 - **Permissive all the way down.** kadra is Apache-2.0, and CI fails if any dependency, dev tools included, is not MIT, Apache-2.0, BSD, 0BSD or ISC. The few dev-only exceptions are listed by name in the license check.
 
+### What works today
+
+`bundle()` and `renderStill()` render any frame of a composition to PNG, with or without alpha. This frame comes from [`examples/lower-third`](examples/lower-third/index.tsx):
+
+```ts
+import { bundle, renderStill } from 'kadra/node';
+
+const site = await bundle({ entry: 'examples/lower-third/index.tsx' });
+try {
+  await renderStill({ site, composition: 'lower-third', frame: 60, output: 'out/plate.png' });
+} finally {
+  await site.dispose();
+}
+```
+
+<p align="center">
+  <img src="./examples/golden/darwin/lower-third-0060.png" width="100%" alt="A frame rendered by kadra: a name plate reading “Anna Petrova, Lead engineer” over a blue gradient.">
+</p>
+
 ## How it works
 
 <p align="center">
@@ -124,7 +143,7 @@ After 0.1: a real-time player with sound, volume curves, transitions, captions, 
 - [x] Repository, CI, license and DCO checks
 - [x] Scene core: compositions, sequences, layers, frame clock, animation, readiness rule
 - [x] Browser: installing and launching Chrome Headless Shell, CDP client, transparent capture
-- [ ] Bundling, the local server and `renderStill`, tested against golden frames
+- [x] Bundling, the local server and `renderStill`, tested against golden frames
 - [ ] Media: images, fonts, the video frame server, audio
 - [ ] `renderVideo`: parallel tabs, codecs, alpha, audio mix, progress, cancellation
 - [ ] CLI and browser preview

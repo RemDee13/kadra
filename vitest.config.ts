@@ -14,7 +14,8 @@ export default defineConfig({
         // Real Chrome: one file at a time, so a small machine runs one browser.
         test: {
           name: 'browser',
-          include: ['packages/*/src/**/*.browser.test.ts'],
+          include: ['packages/*/src/**/*.browser.test.ts', 'examples/**/*.browser.test.ts'],
+          exclude: ['**/node_modules/**'],
           fileParallelism: false,
           testTimeout: 30_000,
           hookTimeout: 180_000,

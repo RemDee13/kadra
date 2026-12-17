@@ -23,12 +23,7 @@ export function FrameRoot<P extends object>({
   holds,
   onError,
 }: FrameRootProps<P>) {
-  if (!Number.isInteger(frame) || frame < 0 || frame >= metadata.durationInFrames) {
-    throw new RangeError(
-      `Composition "${composition.id}" has frames 0…${String(metadata.durationInFrames - 1)}, ` +
-        `got ${String(frame)}`,
-    );
-  }
+  assertFrameInRange(composition.id, metadata, frame);
   const state = useMemo(
     () => ({ compositionId: composition.id, metadata, frame }),
     [composition.id, metadata, frame],
@@ -57,6 +52,19 @@ export function FrameRoot<P extends object>({
       </FrameContext>
     </HoldContext>
   );
+}
+
+export function assertFrameInRange(
+  compositionId: string,
+  metadata: CompositionMetadata,
+  frame: number,
+): void {
+  if (!Number.isInteger(frame) || frame < 0 || frame >= metadata.durationInFrames) {
+    throw new RangeError(
+      `Composition "${compositionId}" has frames 0…${String(metadata.durationInFrames - 1)}, ` +
+        `got ${String(frame)}`,
+    );
+  }
 }
 
 export function frameError(compositionId: string, frame: number, error: unknown): Error {
