@@ -1,4 +1,12 @@
-import { defineComposition, keyframes, Layer, Sequence, useFonts, useFrame, Video } from 'kadra';
+import {
+  defineComposition,
+  keyframes,
+  Layer,
+  Sequence,
+  useFonts,
+  useFrame,
+  Video,
+} from '@kadra/core';
 import robotoSlab from '../fixtures/fonts/RobotoSlab-Variable.ttf';
 import clip from './clip.mp4';
 

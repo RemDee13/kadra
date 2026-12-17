@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react';
-import { assetUrl, Audio, defineComposition, Layer, Sequence, useFrame, useHold } from 'kadra';
+import {
+  assetUrl,
+  Audio,
+  defineComposition,
+  Layer,
+  Sequence,
+  useFrame,
+  useHold,
+} from '@kadra/core';
 
 // Small projects for the video render tests of kadra, not examples to copy.
 

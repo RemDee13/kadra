@@ -123,7 +123,7 @@ export function resolveBrowser(options: ResolveBrowserOptions = {}): string {
   }
   throw new Error(
     `Chrome Headless Shell ${CHROME_VERSION} is not installed (looked in ${[...new Set(candidates)].join(', ')}). ` +
-      'Install it with `npx kadra browser install`, or installBrowser() from kadra/node.',
+      'Install it with `npx kadra browser install`, or installBrowser() from @kadra/core/node.',
   );
 }
 

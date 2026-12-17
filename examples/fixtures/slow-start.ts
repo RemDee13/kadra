@@ -1,4 +1,4 @@
-import { defineComposition } from 'kadra';
+import { defineComposition } from '@kadra/core';
 
 // Top-level await: the entry finishes after the page's load event.
 await new Promise((resolve) => setTimeout(resolve, 300));

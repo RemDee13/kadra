@@ -9,7 +9,7 @@ describe('quickStart', () => {
     const { scenes, commands } = quickStart(readme);
     expect(scenes).toMatch(/^\/\/ scenes\.tsx\n/);
     expect(commands).toEqual([
-      'npm install kadra react react-dom',
+      'npm install @kadra/core react react-dom',
       'npx kadra browser install',
       `npx kadra render scenes.tsx intro out/intro.mp4 --props '{"title":"Episode 12"}'`,
     ]);
