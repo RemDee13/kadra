@@ -1,24 +1,144 @@
-# kadra
+<p align="center">
+  <img src="./assets/readme/hero.svg" width="100%" alt="kadra: write video as React components; Chrome renders each frame, ffmpeg encodes. Illustration of a timeline with a video clip, a title sequence and an overlay with an alpha channel.">
+</p>
 
-Video editing and animation in code: write scenes in React, render frames in headless Chrome, encode with ffmpeg.
+<p align="center">
+  <a href="https://github.com/RemDee13/kadra/actions/workflows/ci.yml"><img src="https://github.com/RemDee13/kadra/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+</p>
 
-> **Status: early development.** Nothing is published yet. Versions 0.x are experimental, and the API will change between releases.
+> [!WARNING]
+> **kadra is in early development.** Nothing is on npm yet. The code on this page shows the API planned for 0.1, and it will change while the library is being built. The [roadmap](#roadmap) shows where things stand.
+
+kadra is a TypeScript library for making videos with code. You describe a video as React components, kadra opens them in headless Chrome, captures every frame and hands the frames to ffmpeg. The name comes from *кадр*, Russian for “frame”.
+
+## A first look
+
+A composition is a React component plus its size, frame rate and length. Inside it, `useFrame()` gives the current frame, and everything else is ordinary React:
+
+```tsx
+// scenes.tsx
+import { defineComposition, interpolate, Layer, Sequence, Video, useFrame } from 'kadra';
+
+function Title({ text }: { text: string }) {
+  const frame = useFrame(); // counts from the start of the enclosing Sequence
+  const opacity = interpolate(frame, [0, 15], [0, 1], { easing: 'ease-out' });
+  return <h1 style={{ opacity }}>{text}</h1>;
+}
+
+function Intro({ title }: { title: string }) {
+  return (
+    <Layer>
+      <Video src="clip.mp4" trimStart={30} />
+      <Sequence from={15} duration={120}>
+        <Title text={title} />
+      </Sequence>
+    </Layer>
+  );
+}
+
+export default [
+  defineComposition({
+    id: 'intro',
+    component: Intro,
+    defaultProps: { title: 'Hello' },
+    metadata: { width: 1920, height: 1080, fps: 30, durationInFrames: 150 },
+  }),
+];
+```
+
+Render it from the command line:
+
+```bash
+kadra render scenes.tsx intro out/intro.mp4 --props '{"title":"Episode 12"}'
+```
+
+Or from your own Node code:
+
+```ts
+import { bundle, renderVideo } from 'kadra/node';
+
+const site = await bundle({ entry: 'scenes.tsx' });
+try {
+  await renderVideo({
+    site,
+    composition: 'intro',
+    props: { title: 'Episode 12' },
+    output: 'out/intro.mp4',
+    codec: 'h264',
+    concurrency: 2,
+    onProgress: (p) => console.log(`${p.renderedFrames} frames`),
+    signal: AbortSignal.timeout(600_000),
+  });
+} finally {
+  await site.dispose();
+}
+```
+
+## Design goals
+
+- **The preview shows the frame you will get.** Video frames come from the same ffmpeg-based frame server in the preview and in the render, so the frame you scrub to is the frame in the file.
+- **Colors match ffmpeg.** ffmpeg decodes source video with the BT.709 matrix from the file's own tags, and the output is tagged BT.709, limited range. A clip rendered through kadra matches the same clip passed through ffmpeg alone.
+- **Transparency is a first-class output.** ProRes 4444, VP9 with alpha and PNG sequences keep the alpha channel, so a kadra render can sit on top of footage in an ffmpeg pipeline or a video editor.
+- **A frame is captured only when it is ready.** Nothing holds the frame, fonts are loaded, images are decoded, and two animation frames have been painted after React committed. A fast machine and a slow one capture the same pixels.
+- **Local by design.** Renders run on your machine or your server, with no accounts, license keys or cloud services.
+- **Permissive all the way down.** kadra is Apache-2.0, and CI fails if any dependency, dev tools included, is not MIT, Apache-2.0, BSD, 0BSD or ISC.
+
+## How it works
+
+<p align="center">
+  <img src="./assets/readme/pipeline.svg" width="100%" alt="For every frame, in parallel tabs, a React scene renders in headless Chrome, the frame is captured over the DevTools Protocol with alpha, and ffmpeg encodes the frames in order. A local server serves the bundle, assets and video frames decoded by ffmpeg; audio is mixed by ffmpeg in one filter graph.">
+</p>
+
+1. **Bundle.** `bundle()` builds your entry file with Vite into a temporary folder and deletes it on `dispose()`.
+2. **Serve locally.** A server on `127.0.0.1`, with a random port and an access token, serves the bundle, the asset folders you declare and decoded video frames. Nothing is exposed to the network.
+3. **Drive Chrome.** Chrome Headless Shell runs as a separate process. kadra talks to it over the Chrome DevTools Protocol with the WebSocket client built into Node, without puppeteer.
+4. **Seek, wait, capture.** For each frame, the page receives the frame number, React renders the scene, and kadra waits for the readiness rule before taking the screenshot. When the output has alpha, the page background is transparent.
+5. **Decode video with ffmpeg.** A `<Video>` asks the frame server for its frame: ffmpeg decodes the source in order to RGBA, and the page draws it on a canvas. Seeking backwards or far ahead restarts the decoder with `-ss`.
+6. **Encode in order.** Several tabs render in parallel, and a reorder buffer feeds the frames to a single ffmpeg process in the right order.
+7. **Mix audio.** `<Audio>` and `<Video>` with sound register their clips. After the frames, ffmpeg mixes them in one filter graph (trim, delay, volume, fades) and muxes the result into the file.
+8. **Same pixels everywhere.** WebGL runs in software by default (SwiftShader through ANGLE), so a laptop and a server produce the same frames. GPU rendering is an option.
 
 ## Planned for 0.1
 
-- Scenes in React: compositions, sequences, layers and a frame clock
-- Animation: interpolation, easing curves, keyframes
-- Media: images, video, audio and fonts; video frames are decoded by ffmpeg, so the preview shows the same frame as the render
-- Output: PNG stills, H.264, ProRes 422 and 4444, VP9 with alpha, PNG sequences
-- Rendering on your own machine or server, with no accounts or license keys
-- A CLI and a frame-by-frame preview in the browser
+| Area | What's included |
+| --- | --- |
+| Scenes | `defineComposition`, `Sequence`, `Layer`, `useFrame`, `useTimeline` |
+| Animation | `interpolate`, easing curves, `keyframes` |
+| Media | `Image`, `Video`, `Audio`, font loading, `useHold` to delay a capture |
+| Output | PNG stills, H.264, ProRes 422 and 4444, VP9 with alpha, PNG sequences |
+| Rendering | parallel tabs, progress reporting, cancellation with `AbortSignal` |
+| CLI | `kadra render`, `kadra still`, `kadra preview`, `kadra browser install` |
+| Preview | pick a composition, scrub frame by frame, edit props in the browser |
 
-kadra will need Node.js 22.18 or newer and ffmpeg on `PATH`. ffmpeg and Chrome are not bundled: Chrome Headless Shell is downloaded by a `kadra browser install` command.
+After 0.1: a real-time player with sound, volume curves, transitions, captions, 3D and Lottie as separate modules, and Windows in CI.
+
+## Requirements
+
+- Node.js 22.18 or newer
+- ffmpeg on your `PATH`. kadra runs it as an external process and doesn't bundle it.
+- Chrome Headless Shell, downloaded with `kadra browser install`
+- macOS or Linux. Windows support comes after 0.1; the code is written to be cross-platform from the start.
+
+## Roadmap
+
+- [x] Repository, CI, license and DCO checks
+- [ ] Scene core: compositions, sequences, layers, frame clock, animation, readiness rule
+- [ ] Browser: installing and launching Chrome Headless Shell, CDP client, transparent capture
+- [ ] Bundling, the local server and `renderStill`, tested against golden frames
+- [ ] Media: images, fonts, the video frame server, audio
+- [ ] `renderVideo`: parallel tabs, codecs, alpha, audio mix, progress, cancellation
+- [ ] CLI and browser preview
+- [ ] Documentation and the 0.1 release on npm
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Every commit needs a DCO sign-off.
+Issues and pull requests are welcome. For anything bigger than a small fix, please open an issue first. Every commit needs a [DCO](https://developercertificate.org/) sign-off (`git commit -s`), and CI checks it. The details are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+```bash
+pnpm install
+pnpm check   # formatting, lint, types, tests, license check
+```
 
 ## License
 
-[Apache-2.0](LICENSE). Copyright 2026 Anton Pavlov.
+[Apache License 2.0](LICENSE). Copyright 2026 Anton Pavlov.

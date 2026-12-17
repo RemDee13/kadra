@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="450" viewBox="0 0 1200 450" role="img" aria-labelledby="title desc">
+  <title id="title">How kadra renders a video</title>
+  <desc id="desc">For every frame, in parallel tabs: the React scene renders in headless Chrome, which seeks to the frame and waits until it is ready; the frame is captured over the DevTools Protocol as RGBA with alpha; ffmpeg encodes the frames in order. A local server on 127.0.0.1 serves the bundle, assets and video frames decoded by ffmpeg. Audio is mixed by ffmpeg in one filter graph.</desc>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#8A8F98"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="450" rx="24" fill="#0E0F12"/>
+
+  <g id="per-frame-bracket" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+    <text x="458" y="66" text-anchor="middle" font-size="18" fill="#8A8F98">every frame, in parallel tabs</text>
+    <path d="M56 96 V84 H860 V96" fill="none" stroke="#3A3E46" stroke-width="2"/>
+  </g>
+
+  <g id="stages" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <g transform="translate(56 112)">
+      <rect width="236" height="140" rx="14" fill="#16181D" stroke="#2A2D33" stroke-width="1.5"/>
+      <text x="20" y="36" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#8A8F98">01</text>
+      <text x="20" y="72" font-size="24" font-weight="700" fill="#F4F1EA">React scene</text>
+      <text x="20" y="102" font-size="19" fill="#B9B5AD">your components,</text>
+      <text x="20" y="126" font-size="19" fill="#B9B5AD">useFrame, Sequence</text>
+    </g>
+    <g transform="translate(340 112)">
+      <rect width="236" height="140" rx="14" fill="#16181D" stroke="#2A2D33" stroke-width="1.5"/>
+      <text x="20" y="36" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#8A8F98">02</text>
+      <text x="20" y="72" font-size="24" font-weight="700" fill="#F4F1EA">Headless Chrome</text>
+      <text x="20" y="102" font-size="19" fill="#B9B5AD">seeks to frame N,</text>
+      <text x="20" y="126" font-size="19" fill="#B9B5AD">waits until ready</text>
+    </g>
+    <g transform="translate(624 112)">
+      <rect width="236" height="140" rx="14" fill="#16181D" stroke="#2A2D33" stroke-width="1.5"/>
+      <text x="20" y="36" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#8A8F98">03</text>
+      <text x="20" y="72" font-size="24" font-weight="700" fill="#F4F1EA">Capture</text>
+      <text x="20" y="102" font-size="19" fill="#B9B5AD">screenshot over CDP,</text>
+      <text x="20" y="126" font-size="19" fill="#B9B5AD">RGBA with alpha</text>
+    </g>
+    <g transform="translate(908 112)">
+      <rect width="236" height="140" rx="14" fill="#16181D" stroke="#FF4D2E" stroke-width="2"/>
+      <text x="20" y="36" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#FF4D2E">04</text>
+      <text x="20" y="72" font-size="24" font-weight="700" fill="#F4F1EA">ffmpeg</text>
+      <text x="20" y="102" font-size="19" fill="#B9B5AD">encodes in order:</text>
+      <text x="20" y="126" font-size="19" fill="#B9B5AD">H.264 · ProRes · VP9</text>
+    </g>
+
+    <g id="flow" stroke="#8A8F98" stroke-width="2" fill="none" marker-end="url(#arrow)">
+      <path d="M298 182 H332"/>
+      <path d="M582 182 H616"/>
+      <path d="M866 182 H900"/>
+    </g>
+
+    <g id="support">
+      <g transform="translate(56 326)">
+        <rect width="520" height="92" rx="14" fill="#121418" stroke="#2A2D33" stroke-width="1.5" stroke-dasharray="6 6"/>
+        <text x="20" y="38" font-size="22" font-weight="700" fill="#F4F1EA">Local server <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="400" font-size="19" fill="#8A8F98">127.0.0.1</tspan></text>
+        <text x="20" y="70" font-size="19" fill="#B9B5AD">serves the bundle, your assets and video frames</text>
+      </g>
+      <g transform="translate(624 326)">
+        <rect width="236" height="92" rx="14" fill="#121418" stroke="#2A2D33" stroke-width="1.5" stroke-dasharray="6 6"/>
+        <text x="20" y="38" font-size="22" font-weight="700" fill="#F4F1EA">Video frames</text>
+        <text x="20" y="70" font-size="19" fill="#B9B5AD">decoded by ffmpeg</text>
+      </g>
+      <g transform="translate(908 326)">
+        <rect width="236" height="92" rx="14" fill="#121418" stroke="#2A2D33" stroke-width="1.5" stroke-dasharray="6 6"/>
+        <text x="20" y="38" font-size="22" font-weight="700" fill="#F4F1EA">Audio mix</text>
+        <text x="20" y="70" font-size="19" fill="#B9B5AD">one filter graph</text>
+      </g>
+
+      <g stroke="#8A8F98" stroke-width="2" fill="none" marker-end="url(#arrow)">
+        <path d="M458 320 V260"/>
+        <path d="M618 372 H584"/>
+        <path d="M1026 320 V260"/>
+      </g>
+    </g>
+  </g>
+</svg>
