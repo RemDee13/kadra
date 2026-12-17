@@ -6,8 +6,8 @@
     "types": ["node"],
     // Check against kadra's sources, so the examples type-check before kadra is built.
     "paths": {
-      "@kadra/core": ["../packages/kadra/src/index.ts"],
-      "@kadra/core/node": ["../packages/kadra/src/node/index.ts"]
+      "kadra-video": ["../packages/kadra/src/index.ts"],
+      "kadra-video/node": ["../packages/kadra/src/node/index.ts"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx"],

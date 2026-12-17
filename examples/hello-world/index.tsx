@@ -1,4 +1,4 @@
-import { defineComposition, interpolate, Layer, useFrame, useTimeline } from '@kadra/core';
+import { defineComposition, interpolate, Layer, useFrame, useTimeline } from 'kadra-video';
 
 interface HelloProps {
   title: string;

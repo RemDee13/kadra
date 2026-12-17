@@ -1,4 +1,4 @@
-import { defineComposition, interpolate, Layer, useFrame } from '@kadra/core';
+import { defineComposition, interpolate, Layer, useFrame } from 'kadra-video';
 
 interface BadgeProps {
   label: string;
