@@ -1,0 +1,130 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { makeClip, referenceFrames } from '../testing/ffmpeg.ts';
+import { FrameServer } from './frame-server.ts';
+
+// kadra's frames must be the ones a plain ffmpeg render of the same source gives, byte
+// for byte, in order, after jumps and at other speeds and rates.
+
+let dir: string;
+let server: FrameServer;
+const hd = () => path.join(dir, 'hd709.mp4');
+const sd = () => path.join(dir, 'sd25.mp4');
+
+beforeAll(async () => {
+  dir = await mkdtemp(path.join(tmpdir(), 'kadra-frames-'));
+  makeClip(hd(), 'testsrc2=size=320x180:rate=30:duration=3', [
+    '-g',
+    '45',
+    '-colorspace',
+    'bt709',
+    '-color_range',
+    'tv',
+  ]);
+  // Untagged and below 720 lines: decoded as BT.601, at 25 fps into a 30 fps composition.
+  makeClip(sd(), 'testsrc2=size=256x144:rate=25:duration=3', ['-g', '50']);
+  server = new FrameServer({ maxDecoders: 2 });
+});
+
+afterAll(async () => {
+  await server.close();
+  await rm(dir, { recursive: true, force: true });
+});
+
+const cases = [
+  {
+    name: 'BT.709, in order, then back and forth',
+    file: hd,
+    matrix: 'bt709',
+    size: [320, 180],
+    speed: 1,
+    trimStart: 0,
+    frames: [0, 1, 2, 3, 4, 40, 39, 5, 80, 89],
+  },
+  {
+    name: 'BT.601 at 25 fps into 30 fps',
+    file: sd,
+    matrix: 'bt601',
+    size: [256, 144],
+    speed: 1,
+    trimStart: 0,
+    frames: [0, 1, 2, 3, 4, 5, 6, 7, 60, 61, 89],
+  },
+  {
+    name: 'twice as fast',
+    file: hd,
+    matrix: 'bt709',
+    size: [320, 180],
+    speed: 2,
+    trimStart: 0,
+    frames: [0, 1, 2, 20, 44],
+  },
+  {
+    name: 'one and a half times as fast, at 25 fps',
+    file: sd,
+    matrix: 'bt601',
+    size: [256, 144],
+    speed: 1.5,
+    trimStart: 0,
+    frames: [0, 1, 2, 3, 30, 59],
+  },
+  {
+    name: 'trimmed and twice as fast, so frames start exactly halfway',
+    file: hd,
+    matrix: 'bt709',
+    size: [320, 180],
+    speed: 2,
+    trimStart: 10,
+    frames: [0, 1, 2, 20, 39],
+  },
+  {
+    name: 'trimmed by 45 frames',
+    file: hd,
+    matrix: 'bt709',
+    size: [320, 180],
+    speed: 1,
+    trimStart: 45,
+    frames: [0, 1, 2, 30, 44],
+  },
+] as const;
+
+describe.each(cases)('$name', ({ file, matrix, size, speed, trimStart, frames }) => {
+  it('gives the frames of a plain ffmpeg render', async () => {
+    const [width, height] = size;
+    const expected = referenceFrames({
+      file: file(),
+      matrix,
+      fps: 30,
+      speed,
+      trimStart,
+      width,
+      height,
+    });
+    for (const n of frames) {
+      const frame = await server.frame(file(), (trimStart + (n + 0.5) * speed) / 30);
+      expect(frame.width).toBe(width);
+      expect(frame.height).toBe(height);
+      expect(frame.data.equals(expected[n] ?? Buffer.alloc(0)), `frame ${String(n)}`).toBe(true);
+    }
+  });
+});
+
+it('holds the last frame after the end of the source', async () => {
+  const last = await server.frame(hd(), 2.99);
+  const after = await server.frame(hd(), 10);
+  expect(after.time).toBe(last.time);
+  expect(after.data.equals(last.data)).toBe(true);
+});
+
+it('names the file it cannot read, and a missing ffmpeg', async () => {
+  const broken = path.join(dir, 'broken.mp4');
+  await writeFile(broken, 'not a video');
+  await expect(server.frame(broken, 0.5)).rejects.toThrow(`ffprobe could not read ${broken}`);
+  const missing = new FrameServer({ ffprobePath: path.join(dir, 'no-ffprobe') });
+  await expect(missing.frame(hd(), 0.5)).rejects.toThrow(
+    `ffprobe was not found at "${path.join(dir, 'no-ffprobe')}". Install ffmpeg`,
+  );
+  await missing.close();
+});

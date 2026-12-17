@@ -28,7 +28,11 @@ export default defineConfig(
     // ffmpeg, ffprobe and Chrome start in one wrapper, which owns cancellation, cleanup
     // of child processes and error messages with the failed command.
     files: ['packages/*/src/**/*.{ts,tsx}'],
-    ignores: ['packages/kadra/src/node/process.ts', '**/*.test.{ts,tsx}'],
+    ignores: [
+      'packages/kadra/src/node/process.ts',
+      'packages/kadra/src/node/testing/**',
+      '**/*.test.{ts,tsx}',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',

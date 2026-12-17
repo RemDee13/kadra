@@ -2,7 +2,14 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ASSETS_SEGMENT, parseRange, startServer, type Server } from './server.ts';
+import {
+  ASSETS_SEGMENT,
+  parseRange,
+  startServer,
+  VIDEO_SEGMENT,
+  type Server,
+  type VideoFrames,
+} from './server.ts';
 
 describe('parseRange', () => {
   it('reads full, open and suffix ranges', () => {
@@ -22,6 +29,20 @@ describe('parseRange', () => {
   });
 });
 
+const decoded: { file: string; before: number }[] = [];
+const videoFrames: VideoFrames = {
+  frame(file, before) {
+    decoded.push({ file, before });
+    if (before > 10) return Promise.reject(new Error('Past the end of the test'));
+    return Promise.resolve({
+      time: 0.5,
+      width: 2,
+      height: 1,
+      data: Buffer.from([1, 2, 3, 4, 5, 6, 7, 8]),
+    });
+  },
+};
+
 describe('startServer', () => {
   let dir: string;
   let server: Server;
@@ -39,6 +60,7 @@ describe('startServer', () => {
     server = await startServer({
       siteDir: path.join(dir, 'site'),
       assetRoots: { media: path.join(dir, 'media') },
+      videoFrames,
     });
   });
 
@@ -110,5 +132,64 @@ describe('startServer', () => {
     await expect(startServer({ siteDir: dir, assetRoots: { 'my media': dir } })).rejects.toThrow(
       'Asset root name "my media" may only use letters, digits, "-" and "_"',
     );
+  });
+
+  describe('video frames', () => {
+    const frameUrl = (src: string, before: number) =>
+      `${server.url}${VIDEO_SEGMENT}?src=${encodeURIComponent(src)}&before=${String(before)}`;
+
+    it('decodes a served file and answers raw RGBA with its size', async () => {
+      decoded.length = 0;
+      const response = await fetch(frameUrl(asset('clips/клип 1.cube'), 0.25));
+      expect(response.status).toBe(200);
+      expect(response.headers.get('x-kadra-width')).toBe('2');
+      expect(response.headers.get('x-kadra-height')).toBe('1');
+      expect(response.headers.get('x-kadra-time')).toBe('0.5');
+      expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+      expect(decoded).toHaveLength(1);
+      expect(decoded[0]?.file).toContain(path.join('media', 'clips', 'клип 1.cube'));
+      expect(decoded[0]?.before).toBe(0.25);
+    });
+
+    it('decodes bundle files too', async () => {
+      const response = await fetch(frameUrl(`${server.url}assets/entry.js`, 1));
+      expect(response.status).toBe(200);
+    });
+
+    it('decodes only files this server serves', async () => {
+      const origin = new URL(server.url).origin;
+      for (const src of [
+        'https://example.com/clip.mp4',
+        `${origin}/wrong-token/assets/entry.js`,
+        'file:///etc/hosts',
+      ]) {
+        const response = await fetch(frameUrl(src, 1));
+        expect(response.status, src).toBe(400);
+        expect(await response.text()).toBe(
+          `${src} is not served by kadra: use assetUrl() or import the file`,
+        );
+      }
+      const missing = await fetch(frameUrl(asset('clips/nope.mp4'), 1));
+      expect(missing.status).toBe(404);
+      expect(await missing.text()).toBe(`No file at ${asset('clips/nope.mp4')}`);
+      const outside = await fetch(frameUrl(asset('clips/link.txt'), 1));
+      expect(outside.status).toBe(404);
+    });
+
+    it('passes the decoder error on', async () => {
+      const response = await fetch(frameUrl(asset('clips/клип 1.cube'), 11));
+      expect(response.status).toBe(500);
+      expect(await response.text()).toBe('Past the end of the test');
+    });
+
+    it('is not there without a decoder', async () => {
+      const plain = await startServer({ siteDir: path.join(dir, 'site') });
+      try {
+        const response = await fetch(`${plain.url}${VIDEO_SEGMENT}?src=x&before=1`);
+        expect(response.status).toBe(404);
+      } finally {
+        await plain.close();
+      }
+    });
   });
 });

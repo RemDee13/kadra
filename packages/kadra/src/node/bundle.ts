@@ -3,12 +3,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { build, normalizePath, type Plugin } from 'vite';
 import { startServer, type AssetRoots, type Server } from './server.ts';
+import { FrameServer } from './video/frame-server.ts';
 
 export interface BundleOptions {
   /** The file whose default export is the project's compositions. */
   entry: string;
   /** Folders that scenes may load files from, by name. */
   assetRoots?: AssetRoots | undefined;
+  /** ffmpeg for video frames. Default: `ffmpeg` on the PATH. */
+  ffmpegPath?: string | undefined;
+  /** ffprobe for media info. Default: `ffprobe` on the PATH. */
+  ffprobePath?: string | undefined;
 }
 
 /** A built project, served to Chrome until `dispose()`. */
@@ -24,16 +29,22 @@ export interface Site {
 const ENTRY_ID = 'kadra:entry';
 const RESOLVED_ENTRY_ID = `\0${ENTRY_ID}`;
 const ENTRY_FILE = 'entry.js';
+const MEDIA_FILE = /\.(mp4|m4v|mov|webm|mkv|mp3|m4a|aac|wav|flac|ogg|opus)$/i;
 
 /** Builds the project with Vite into a temporary folder and serves it on 127.0.0.1. */
 export async function bundle(options: BundleOptions): Promise<Site> {
   const entry = path.resolve(options.entry);
   const dir = await mkdtemp(path.join(tmpdir(), 'kadra-site-'));
+  // Starts no ffmpeg until a scene asks for a video frame.
+  const videoFrames = new FrameServer({
+    ffmpegPath: options.ffmpegPath,
+    ffprobePath: options.ffprobePath,
+  });
   let server: Server | undefined;
   try {
     const css = await buildBundle(entry, dir);
     await writeFile(path.join(dir, 'index.html'), renderPageHtml(css));
-    server = await startServer({ siteDir: dir, assetRoots: options.assetRoots });
+    server = await startServer({ siteDir: dir, assetRoots: options.assetRoots, videoFrames });
   } catch (error) {
     await rm(dir, { recursive: true, force: true });
     throw error;
@@ -44,7 +55,9 @@ export async function bundle(options: BundleOptions): Promise<Site> {
     url: running.url,
     dir,
     dispose() {
-      disposing ??= running.close().finally(() => rm(dir, { recursive: true, force: true }));
+      disposing ??= Promise.allSettled([running.close(), videoFrames.close()]).then(() =>
+        rm(dir, { recursive: true, force: true }),
+      );
       return disposing;
     },
   };
@@ -72,6 +85,9 @@ async function buildBundle(entry: string, outDir: string): Promise<string[]> {
         target: 'esnext',
         modulePreload: false,
         reportCompressedSize: false,
+        // ffmpeg reads video and audio from the server, so they must stay files; small
+        // images and fonts may still be inlined.
+        assetsInlineLimit: (file) => (MEDIA_FILE.test(file) ? false : undefined),
         rollupOptions: {
           input: ENTRY_ID,
           output: { entryFileNames: ENTRY_FILE },

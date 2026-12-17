@@ -1,0 +1,114 @@
+import { z } from 'zod';
+import { runTool } from './tools.ts';
+
+export interface SourceColor {
+  /** `in_color_matrix` of ffmpeg's scale filter. */
+  matrix: string;
+  range: 'tv' | 'pc';
+}
+
+export interface VideoStreamInfo {
+  color: SourceColor;
+  alpha: boolean;
+  /** Frames per second, when the file states it. */
+  frameRate: number | undefined;
+  /** Input options before `-i`, e.g. the decoder that keeps the alpha of VP9. */
+  inputOptions: string[];
+}
+
+export interface MediaInfo {
+  /** Seconds, when the file states it. */
+  duration: number | undefined;
+  video: VideoStreamInfo | undefined;
+  hasAudio: boolean;
+}
+
+const Stream = z.object({
+  codec_type: z.string(),
+  codec_name: z.string().optional(),
+  height: z.number().optional(),
+  pix_fmt: z.string().optional(),
+  color_space: z.string().optional(),
+  color_range: z.string().optional(),
+  avg_frame_rate: z.string().optional(),
+  r_frame_rate: z.string().optional(),
+  tags: z.record(z.string(), z.string()).optional(),
+  disposition: z.object({ attached_pic: z.number().optional() }).optional(),
+});
+
+const Probe = z.object({
+  streams: z.array(Stream),
+  format: z.object({ duration: z.string().optional() }).optional(),
+});
+
+// ffprobe's color_space names and the matching in_color_matrix of the scale filter.
+const MATRICES: Readonly<Record<string, string>> = {
+  bt709: 'bt709',
+  smpte170m: 'smpte170m',
+  bt470bg: 'bt470',
+  bt2020nc: 'bt2020',
+  bt2020c: 'bt2020',
+  smpte240m: 'smpte240m',
+  fcc: 'fcc',
+};
+
+/** The colour conversion for a source: by its tags, else BT.709 from 720 lines up. */
+export function sourceColor(stream: {
+  color_space?: string | undefined;
+  color_range?: string | undefined;
+  height?: number | undefined;
+}): SourceColor {
+  const tagged = stream.color_space === undefined ? undefined : MATRICES[stream.color_space];
+  return {
+    matrix: tagged ?? ((stream.height ?? 0) >= 720 ? 'bt709' : 'bt601'),
+    range: stream.color_range === 'pc' ? 'pc' : 'tv',
+  };
+}
+
+function rate(value: string | undefined): number | undefined {
+  const match = /^(\d+)\/(\d+)$/.exec(value ?? '');
+  if (!match) return undefined;
+  const result = Number(match[1]) / Number(match[2]);
+  return Number.isFinite(result) && result > 0 ? result : undefined;
+}
+
+export function parseProbe(json: unknown): MediaInfo {
+  const probe = Probe.parse(json);
+  const video = probe.streams.find(
+    (stream) => stream.codec_type === 'video' && stream.disposition?.attached_pic !== 1,
+  );
+  const duration = Number(probe.format?.duration);
+  let info: VideoStreamInfo | undefined;
+  if (video) {
+    // VP9 keeps alpha in a side channel that only the libvpx decoder reads.
+    const vp9Alpha = video.codec_name === 'vp9' && video.tags?.alpha_mode === '1';
+    const pixelFormat = video.pix_fmt ?? '';
+    info = {
+      color: sourceColor(video),
+      alpha: vp9Alpha || /^(yuva|gbrap|ya\d|rgba|bgra|argb|abgr)/.test(pixelFormat),
+      frameRate: rate(video.avg_frame_rate) ?? rate(video.r_frame_rate),
+      inputOptions: vp9Alpha ? ['-c:v', 'libvpx-vp9'] : [],
+    };
+  }
+  return {
+    duration: Number.isFinite(duration) && duration > 0 ? duration : undefined,
+    video: info,
+    hasAudio: probe.streams.some((stream) => stream.codec_type === 'audio'),
+  };
+}
+
+export async function probeMedia(file: string, ffprobePath: string): Promise<MediaInfo> {
+  const result = await runTool(ffprobePath, 'ffprobe', 'ffprobePath', [
+    '-v',
+    'error',
+    '-print_format',
+    'json',
+    '-show_streams',
+    '-show_format',
+    file,
+  ]);
+  if (result.code !== 0) {
+    throw new Error(`ffprobe could not read ${file}: ${result.stderr.trim() || 'no output'}`);
+  }
+  return parseProbe(JSON.parse(result.stdout.toString('utf8')));
+}
