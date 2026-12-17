@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { build, normalizePath, type Plugin } from 'vite';
@@ -49,6 +49,9 @@ const MEDIA_FILE = /\.(mp4|m4v|mov|webm|mkv|mp3|m4a|aac|wav|flac|ogg|opus)$/i;
 /** Builds the project with Vite into a temporary folder and serves it on 127.0.0.1. */
 export async function bundle(options: BundleOptions): Promise<Site> {
   const entry = path.resolve(options.entry);
+  // Vite would report a missing entry as an import it cannot resolve.
+  const found = await stat(entry).catch(() => undefined);
+  if (!found?.isFile()) throw new Error(`No project entry file at ${entry}`);
   const dir = await mkdtemp(path.join(tmpdir(), 'kadra-site-'));
   // Starts no ffmpeg until a scene asks for a video frame.
   const videoFrames = new FrameServer({

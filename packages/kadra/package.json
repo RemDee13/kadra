@@ -39,6 +39,9 @@
       "default": "./dist/runtime/page.js"
     }
   },
+  "bin": {
+    "kadra": "./dist/node/cli/bin.js"
+  },
   "files": [
     "dist"
   ],

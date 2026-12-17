@@ -1,0 +1,77 @@
+import type { CommandName } from './args.ts';
+
+const PROJECT = `
+Project options:
+  --asset-root <name=folder>  Serve a folder to scenes as assetUrl(name, ...); repeatable
+  --ffmpeg <path>             ffmpeg to use (default: ffmpeg on the PATH)
+  --ffprobe <path>            ffprobe to use (default: ffprobe on the PATH)
+  --chrome <path>             A Chrome Headless Shell installed some other way`;
+
+const TEXTS: Readonly<Record<CommandName | 'all', string>> = {
+  all: `kadra: video editing and animation in code
+
+Usage:
+  kadra render <entry> <composition> <output>   Render a video file or a PNG sequence
+  kadra still <entry> <composition> <output>    Render one frame to PNG
+  kadra compositions <entry>                     List the compositions of a project
+  kadra browser install                          Download Chrome Headless Shell
+
+  kadra <command> --help                         Options of a command
+  kadra --version
+
+<entry> is the file whose default export is the project's compositions.`,
+
+  render: `Usage: kadra render <entry> <composition> <output> [options]
+
+Renders a composition to a video file, or to a folder of PNG frames.
+
+Options:
+  --props <json|@file>      Props merged over the composition's defaults
+  --codec <codec>           h264, prores, prores-4444, vp9 or png
+                            (default: vp9 for .webm, otherwise h264)
+  --alpha                   Keep transparency: prores-4444, vp9 and png only
+  --crf <n>                 H.264 and VP9 quality, lower is better (default: 18, VP9 30)
+  --image-format <format>   How frames leave Chrome: png (default) or jpeg
+  --jpeg-quality <n>        0 to 100 (default: 90)
+  --concurrency <n>         Tabs drawing frames at once (default: from cores and memory)
+  --from <frame>            First frame to render (default: 0)
+  --duration <frames>       How many frames to render (default: to the end)
+  --muted                   Leave the sound out
+${PROJECT}
+
+Press Ctrl+C to stop; the unfinished file is deleted.`,
+
+  still: `Usage: kadra still <entry> <composition> <output.png> [options]
+
+Renders one frame of a composition to PNG.
+
+Options:
+  --frame <n>               The frame to render (default: 0)
+  --props <json|@file>      Props merged over the composition's defaults
+  --alpha                   Transparent where the scene has no background
+${PROJECT}`,
+
+  compositions: `Usage: kadra compositions <entry> [options]
+
+Lists the compositions a project exports, with their size, frame rate and length
+for the default props.
+
+Options:
+  --json                    Print JSON, with the default props
+${PROJECT}`,
+
+  browser: `Usage: kadra browser install [--project]
+
+Downloads the Chrome Headless Shell version kadra renders with, unless it is
+already there.
+
+Options:
+  --project                 Install into node_modules/.cache/kadra of this folder
+                            instead of the user's cache
+
+KADRA_CACHE_DIR, when set, is used instead of both.`,
+};
+
+export function helpText(topic: CommandName | undefined): string {
+  return TEXTS[topic ?? 'all'];
+}
