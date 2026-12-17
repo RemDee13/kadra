@@ -31,9 +31,11 @@ The clip in `video-with-title` is ffmpeg's `testsrc2` pattern with a 440 Hz tone
 ## Reference frames
 
 Text looks slightly different on each operating system, so `golden/` has a folder per
-platform (`darwin`, `linux`). A frame passes when its SSIM against the reference is at
-least 0.995 on average and at least 0.9 in every 8×8 block, so a changed word still
-fails. When a change is meant to alter frames, render new references on that
+platform (`darwin`, `linux`). Frames with video also depend on the ffmpeg version, as
+ffmpeg versions convert colour a little differently; the references follow the ffmpeg
+of the CI runners, Homebrew's on macOS and Ubuntu's on Linux. A frame passes when its
+SSIM against the reference is at least 0.995 on average and at least 0.9 in every 8×8
+block, so a changed word still fails. When a change is meant to alter frames, render new references on that
 platform and review them before committing:
 
 ```sh
