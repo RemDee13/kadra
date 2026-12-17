@@ -15,7 +15,7 @@
     "typecheck": "tsc -p tsconfig.json && pnpm --recursive typecheck",
     "build": "pnpm --recursive build",
     "test": "vitest run --project unit",
-    "test:browser": "pnpm build && vitest run --project browser",
+    "test:browser": "pnpm build && node packages/kadra/dist/node/cli/bin.js browser install && vitest run --project browser",
     "check:licenses": "node scripts/check-licenses.ts",
     "check:dco": "node scripts/check-dco.ts",
     "check:quick-start": "node scripts/check-quick-start.ts",
