@@ -7,7 +7,7 @@
 </p>
 
 > [!WARNING]
-> **kadra is in early development.** Nothing is on npm yet. Today kadra renders compositions with images, fonts, video and sound to H.264, ProRes, VP9 with alpha and PNG sequences, from Node or with the `kadra` command; the browser preview comes next. The code on this page shows the API planned for 0.1, and it will change while the library is being built. The [roadmap](#roadmap) shows where things stand.
+> **kadra is in early development.** Version 0.0.1 is on npm to hold the name, and 0.1 follows with the browser preview and the documentation. Today kadra renders compositions with images, fonts, video and sound to H.264, ProRes, VP9 with alpha and PNG sequences, from Node or with the `kadra` command; the browser preview comes next. The code on this page shows the API planned for 0.1, and it will change while the library is being built. The [roadmap](#roadmap) shows where things stand.
 
 kadra is a TypeScript library for making videos with code. You describe a video as React components, kadra opens them in headless Chrome, captures every frame and hands the frames to ffmpeg. The name comes from *кадр*, Russian for “frame”.
 
