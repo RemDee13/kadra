@@ -19,6 +19,14 @@ export const LICENSE_EXCEPTIONS: Readonly<Record<string, { license: string; reas
     license: 'CC-BY-4.0',
     reason: 'browser support data; reaches only the lint toolchain via eslint-plugin-react-hooks',
   },
+  minimatch: {
+    license: 'BlueOak-1.0.0',
+    reason: 'glob matching inside eslint; 11.0.8 and later fix ReDoS and escaping advisories',
+  },
+  '@isaacs/nonrecursive-glob-match': {
+    license: 'BlueOak-1.0.0',
+    reason: 'a dependency of minimatch, so it reaches only the lint toolchain too',
+  },
 };
 
 const LicenseReportSchema = z.record(
