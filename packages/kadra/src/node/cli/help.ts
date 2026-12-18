@@ -7,7 +7,8 @@ const MEDIA = `
 
 const PROJECT = `
 Project options:${MEDIA}
-  --chrome <path>             A Chrome Headless Shell installed some other way`;
+  --chrome <path>             A Chrome Headless Shell installed some other way
+  --network <all|local>       local: scenes reach only kadra's own server (default: all)`;
 
 const TEXTS: Readonly<Record<CommandName | 'all', string>> = {
   all: `kadra: video editing and animation in code

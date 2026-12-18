@@ -196,7 +196,7 @@ Frames from the [examples](examples/README.md). The tests render every example o
 | Media | `Image`, `Video`, `Audio`, `useFonts`, asset roots; video from MP4, MOV, WebM, MKV, AVI, MPEG-TS, MPEG-PS, MXF, WMV, FLV, DV and GIF | [Images, fonts, video and sound](docs/media.md) |
 | Readiness | holds, fonts, image decoding, `useHold` | [When a frame is ready](docs/readiness.md) |
 | Output | PNG stills, H.264, ProRes 422 and 4444, VP9 with alpha, GIF, PNG sequences, mixed sound | [Rendering from Node](docs/rendering.md) |
-| Rendering | parallel tabs, progress, ranges, cancellation with `AbortSignal` | [Rendering from Node](docs/rendering.md) |
+| Rendering | parallel tabs, progress, ranges, cancellation with `AbortSignal`, `network: 'local'` for props you do not trust | [Rendering from Node](docs/rendering.md) |
 | CLI | `kadra render`, `still`, `compositions`, `preview`, `browser install` | [The `kadra` command](docs/cli.md) |
 | Preview | pick a composition, step frame by frame, edit props, hot reload | [Preview](docs/preview.md) |
 

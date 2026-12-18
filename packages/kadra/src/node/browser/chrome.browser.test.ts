@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { createServer as createHttpServer, type Server } from 'node:http';
 import { createServer } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { decodePng, pixelAt } from '../testing/png.ts';
@@ -95,6 +96,67 @@ describe('Chrome Headless Shell', () => {
   });
 });
 
+describe("network: 'local'", () => {
+  let browser: ChromeBrowser;
+  let allowed: CountingServer;
+  let other: CountingServer;
+
+  beforeAll(async () => {
+    [allowed, other] = await Promise.all([countingServer(), countingServer()]);
+    browser = await launchChrome({ executablePath: await installBrowser(), network: 'local' });
+  });
+
+  afterAll(async () => {
+    await browser.close();
+    await Promise.all([allowed.close(), other.close()]);
+  });
+
+  it('lets a page reach its own origin and nothing else', async () => {
+    expect(browser.network).toBe('local');
+    const page = await browser.newPage({ width: 16, height: 16 }, { origin: allowed.url });
+    try {
+      await page.goto(allowed.url);
+      const results = await page.evaluate(`(async () => {
+        const tryFetch = (url) => fetch(url).then((r) => r.text(), () => 'blocked');
+        const tryWebSocket = (url) =>
+          new Promise((resolve) => {
+            const socket = new WebSocket(url);
+            socket.onopen = () => resolve('open');
+            socket.onerror = () => resolve('blocked');
+          });
+        return {
+          own: await tryFetch(${JSON.stringify(allowed.url)}),
+          otherPort: await tryFetch(${JSON.stringify(other.url)}),
+          localhost: await tryFetch(${JSON.stringify(other.url.replace('127.0.0.1', 'localhost'))}),
+          internet: await tryFetch('http://example.com/'),
+          metadata: await tryFetch('http://169.254.169.254/latest/meta-data/'),
+          webSocket: await tryWebSocket(${JSON.stringify(other.url.replace('http:', 'ws:'))}),
+        };
+      })()`);
+      expect(results).toEqual({
+        own: 'ok',
+        otherPort: 'blocked',
+        localhost: 'blocked',
+        internet: 'blocked',
+        metadata: 'blocked',
+        webSocket: 'blocked',
+      });
+      expect(other.connections()).toBe(0);
+    } finally {
+      await page.close();
+    }
+  });
+
+  it('gives a page without an origin no network at all', async () => {
+    const page = await browser.newPage({ width: 16, height: 16 });
+    try {
+      await expect(page.goto(allowed.url)).rejects.toThrow(`Could not open ${allowed.url}`);
+    } finally {
+      await page.close();
+    }
+  });
+});
+
 describe('closing Chrome', () => {
   it('ends the process and deletes the profile, once', async () => {
     const browser = await launchChrome({ executablePath: await installBrowser() });
@@ -106,6 +168,38 @@ describe('closing Chrome', () => {
     await expect(browser.newPage({ width: 10, height: 10 })).rejects.toThrow('Browser is closed');
   });
 });
+
+interface CountingServer {
+  url: string;
+  connections(): number;
+  close(): Promise<void>;
+}
+
+/** A server on 127.0.0.1 that answers `ok` and counts the connections it gets. */
+async function countingServer(): Promise<CountingServer> {
+  let connections = 0;
+  const server: Server = createHttpServer((_request, response) => {
+    response.writeHead(200, { 'content-type': 'text/plain', 'access-control-allow-origin': '*' });
+    response.end('ok');
+  });
+  server.on('connection', () => {
+    connections += 1;
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (address === null || typeof address === 'string') throw new Error('No port');
+  return {
+    url: `http://127.0.0.1:${String(address.port)}/`,
+    connections: () => connections,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections();
+        server.close(() => {
+          resolve();
+        });
+      }),
+  };
+}
 
 /** A local port that nothing listens on. */
 async function closedPort(): Promise<number> {

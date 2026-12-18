@@ -1,4 +1,5 @@
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
+import type { NetworkAccess } from '../browser/launch.ts';
 import { CODEC_NAMES, type Codec } from '../render/encoder.ts';
 
 /** A mistake in how kadra was called, as opposed to a failure while running. */
@@ -18,6 +19,7 @@ export interface ProjectOptions {
   ffmpegPath: string | undefined;
   ffprobePath: string | undefined;
   chromePath: string | undefined;
+  network: NetworkAccess | undefined;
 }
 
 /** Props as given: JSON text, or `@file` for a JSON file to read. */
@@ -49,7 +51,10 @@ export type Command =
       frame: number;
       alpha: boolean;
     })
-  | (Omit<ProjectOptions, 'chromePath'> & { kind: 'preview'; port: number | undefined })
+  | (Omit<ProjectOptions, 'chromePath' | 'network'> & {
+      kind: 'preview';
+      port: number | undefined;
+    })
   | (ProjectOptions & { kind: 'compositions'; json: boolean })
   | { kind: 'browser-install'; project: boolean };
 
@@ -61,6 +66,7 @@ const project = {
   ffmpeg: { type: 'string' },
   ffprobe: { type: 'string' },
   chrome: { type: 'string' },
+  network: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
 } as const satisfies ParseArgsOptionsConfig;
 
@@ -85,7 +91,7 @@ const stillOptions = {
   alpha: { type: 'boolean' },
 } as const satisfies ParseArgsOptionsConfig;
 
-// The preview draws in the user's own browser, so it takes no --chrome.
+// The preview draws in the user's own browser, so it takes no --chrome or --network.
 const previewOptions = {
   'asset-root': project['asset-root'],
   ffmpeg: project.ffmpeg,
@@ -170,6 +176,7 @@ function projectOptions(
     ffmpeg?: string | undefined;
     ffprobe?: string | undefined;
     chrome?: string | undefined;
+    network?: string | undefined;
   },
 ): ProjectOptions {
   const assetRoots: Record<string, string> = {};
@@ -191,7 +198,13 @@ function projectOptions(
     ffmpegPath: values.ffmpeg,
     ffprobePath: values.ffprobe,
     chromePath: values.chrome,
+    network: network(command, values.network),
   };
+}
+
+function network(command: string, value: string | undefined): NetworkAccess | undefined {
+  if (value === undefined || value === 'all' || value === 'local') return value;
+  throw new UsageError(`--network takes all or local; got "${value}"`, command);
 }
 
 function props(value: string | undefined): PropsSource {

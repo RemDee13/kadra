@@ -20,6 +20,7 @@ kadra runs the scenes of a project as code: it bundles them, and Chrome runs the
 - the servers kadra starts for renders and for the preview, which are meant to serve only the bundle and the asset roots, and only to the page that holds their token;
 - reading media files with ffmpeg and ffprobe, which are meant to open only files kadra serves and only in the formats listed in [docs/media.md](docs/media.md#video);
 - installing Chrome, whose download is checked against a pinned SHA-256;
+- with `network: 'local'`, a render page that reaches anything but the kadra server of its own site;
 - anything in kadra that weakens Chrome's sandbox while it is turned on.
 
 Out of scope are rendering with the sandbox turned off, which [docs/troubleshooting.md](docs/troubleshooting.md) warns about, and vulnerabilities in ffmpeg or Chrome themselves, which belong to their projects.

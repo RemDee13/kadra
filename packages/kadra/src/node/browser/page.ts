@@ -39,6 +39,7 @@ export interface EvaluateOptions {
 
 const LOAD_TIMEOUT_MS = 30_000;
 
+const ContextCreated = z.object({ browserContextId: z.string() });
 const TargetCreated = z.object({ targetId: z.string() });
 const Attached = z.object({ sessionId: z.string() });
 const FrameTree = z.object({ frameTree: z.object({ frame: z.object({ id: z.string() }) }) });
@@ -65,34 +66,76 @@ export function assertPageSize({ width, height }: PageSize): void {
   }
 }
 
-export async function openPage(connection: CdpConnection, size: PageSize): Promise<Page> {
+/** A proxy for one page, in a browser context of its own. */
+export interface PageProxy {
+  server: string;
+  bypassList: string;
+}
+
+export async function openPage(
+  connection: CdpConnection,
+  size: PageSize,
+  proxy?: PageProxy,
+): Promise<Page> {
   assertPageSize(size);
-  const { targetId } = await connection.send(
-    'Target.createTarget',
-    { url: 'about:blank' },
-    TargetCreated,
+  // Chrome sets a proxy per browser context, so a page with its own gets its own context.
+  const browserContextId = proxy
+    ? (
+        await connection.send(
+          'Target.createBrowserContext',
+          { proxyServer: proxy.server, proxyBypassList: proxy.bypassList },
+          ContextCreated,
+        )
+      ).browserContextId
+    : undefined;
+  try {
+    const { targetId } = await connection.send(
+      'Target.createTarget',
+      { url: 'about:blank', ...(browserContextId === undefined ? {} : { browserContextId }) },
+      TargetCreated,
+    );
+    const { sessionId } = await connection.send(
+      'Target.attachToTarget',
+      { targetId, flatten: true },
+      Attached,
+    );
+    const page = new ChromePage(connection, targetId, sessionId, browserContextId);
+    await page.init(size);
+    return page;
+  } catch (error) {
+    if (browserContextId !== undefined) {
+      await disposeContext(connection, browserContextId);
+    }
+    throw error;
+  }
+}
+
+/** Closes a browser context with its pages. */
+function disposeContext(connection: CdpConnection, browserContextId: string): Promise<void> {
+  return connection.send('Target.disposeBrowserContext', { browserContextId }, NoResult).then(
+    () => undefined,
+    () => undefined,
   );
-  const { sessionId } = await connection.send(
-    'Target.attachToTarget',
-    { targetId, flatten: true },
-    Attached,
-  );
-  const page = new ChromePage(connection, targetId, sessionId);
-  await page.init(size);
-  return page;
 }
 
 class ChromePage implements Page {
   readonly #connection: CdpConnection;
   readonly #targetId: string;
   readonly #sessionId: string;
+  readonly #browserContextId: string | undefined;
   #transparent = false;
   #closed = false;
 
-  constructor(connection: CdpConnection, targetId: string, sessionId: string) {
+  constructor(
+    connection: CdpConnection,
+    targetId: string,
+    sessionId: string,
+    browserContextId: string | undefined,
+  ) {
     this.#connection = connection;
     this.#targetId = targetId;
     this.#sessionId = sessionId;
+    this.#browserContextId = browserContextId;
   }
 
   async init(size: PageSize): Promise<void> {
@@ -186,6 +229,10 @@ class ChromePage implements Page {
     this.#closed = true;
     // A frame waiting on a hold would otherwise keep its caller waiting until it times out.
     this.#connection.cancelSession(this.#sessionId, 'the page was closed');
+    if (this.#browserContextId !== undefined) {
+      await disposeContext(this.#connection, this.#browserContextId);
+      return;
+    }
     await this.#connection.send('Target.closeTarget', { targetId: this.#targetId }, NoResult);
   }
 

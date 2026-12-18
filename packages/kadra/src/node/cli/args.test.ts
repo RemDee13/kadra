@@ -59,7 +59,20 @@ describe('parseCommand', () => {
       ffmpegPath: '/opt/ffmpeg',
       ffprobePath: undefined,
       chromePath: undefined,
+      network: undefined,
     });
+  });
+
+  it('cuts scenes off from the network with --network local', () => {
+    const network = (...argv: string[]) => {
+      const command = parseCommand(['still', 'a.tsx', 'c', 'out.png', ...argv]);
+      return command.kind === 'still' ? command.network : undefined;
+    };
+    expect(network()).toBeUndefined();
+    expect(network('--network', 'local')).toBe('local');
+    expect(network('--network', 'all')).toBe('all');
+    expect(() => network('--network', 'none')).toThrow('--network takes all or local; got "none"');
+    expect(() => parseCommand(['preview', 'a.tsx', '--network', 'local'])).toThrow(/network/);
   });
 
   it('takes VP9 for a .webm file, GIF for a .gif file and H.264 otherwise, unless told', () => {

@@ -144,12 +144,31 @@ Options for `launchBrowser`, and for `launch` in the render functions:
 | `cacheDir` | Look for Chrome only in this cache folder |
 | `projectDir` | The project whose `node_modules/.cache/kadra` to look in first. Default: the current folder |
 | `sandbox` | Chrome's sandbox. Turn it off only where it cannot work, e.g. as root in a container. Default: true |
+| `network` | `'local'`: render pages reach only kadra's own server, see [Props and media you do not trust](#props-and-media-you-do-not-trust). Default: `'all'` |
 | `args` | More Chrome flags, added after kadra's own |
 | `commandTimeoutMs` | How long one DevTools command may take. Default: 60 000 |
 
 Chrome draws WebGL in software (SwiftShader), so frames match between a laptop and a server.
 
 On Linux, kadra checks the size of `/dev/shm`, where Chrome keeps the shared memory of its tabs. Docker gives a container 64 MB there, and large frames then crash tabs; below 512 MB, kadra starts Chrome with `--disable-dev-shm-usage`, which uses the temp folder instead.
+
+### Props and media you do not trust
+
+kadra runs a project's scenes as code, so render only code you trust. When the code is yours but props or media come from other people, e.g. a title, an image URL or a caption file sent through a form, launch Chrome with `network: 'local'`, or pass `--network local` on the command line:
+
+```ts
+await renderVideo({
+  site,
+  composition: 'intro',
+  props,
+  output: 'out/intro.mp4',
+  launch: { network: 'local' },
+});
+```
+
+A render page then loads only from the kadra server of its own site. Every other connection fails, whatever the protocol, WebSockets and WebRTC included: the internet, the local network, cloud metadata addresses such as `169.254.169.254`, DNS, and the other ports of `127.0.0.1`. Give such scenes their images, fonts and video as imports or through `assetUrl()`.
+
+Keep the sandbox on as well. kadra starts Chrome with `--enable-unsafe-swiftshader` so that WebGL works without a GPU; Chrome calls the flag unsafe because a bug in software WebGL is easier to reach from a page, and the sandbox is what contains such a bug.
 
 ### Installing Chrome
 

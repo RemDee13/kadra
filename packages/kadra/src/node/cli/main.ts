@@ -211,6 +211,7 @@ async function withSite<T>(
     const browser = await launchBrowser({
       executablePath: options.chromePath,
       projectDir: io.cwd,
+      network: options.network,
     });
     const stop = () => {
       void browser.close();

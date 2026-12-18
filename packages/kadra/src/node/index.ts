@@ -9,7 +9,13 @@ export {
   type InstallBrowserOptions,
   type ResolveBrowserOptions,
 } from './browser/install.ts';
-export { launchBrowser, type Browser, type LaunchBrowserOptions } from './browser/launch.ts';
+export {
+  launchBrowser,
+  type Browser,
+  type LaunchBrowserOptions,
+  type NetworkAccess,
+  type NewPageOptions,
+} from './browser/launch.ts';
 export type { Page, PageSize, ScreenshotOptions } from './browser/page.ts';
 export { bundle, type BundleOptions, type Site } from './bundle.ts';
 export {

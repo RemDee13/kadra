@@ -85,7 +85,8 @@ export async function withBrowser<T>(
 
 /** A new tab with the site's render page, started and ready for calls. */
 export async function openSitePage(site: Site, browser: Browser): Promise<Page> {
-  const page = await browser.newPage({ width: 16, height: 16 });
+  // Under network: 'local' the page may reach its own server and nothing else.
+  const page = await browser.newPage({ width: 16, height: 16 }, { origin: site.url });
   try {
     await page.goto(site.url);
     // An entry with top-level await may still be starting after the load event.

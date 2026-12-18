@@ -87,6 +87,7 @@ Downloads the Chrome Headless Shell version kadra renders with, unless it is alr
 | `--ffmpeg <path>` | The ffmpeg to use. Default: `ffmpeg` on the `PATH` |
 | `--ffprobe <path>` | The ffprobe to use. Default: `ffprobe` on the `PATH` |
 | `--chrome <path>` | A Chrome Headless Shell installed some other way. Not for `preview`, which uses your own browser |
+| `--network <all\|local>` | `local`: render pages reach only kadra's own server; for props and media you do not trust, see [Rendering](rendering.md#props-and-media-you-do-not-trust). Default: `all`. Not for `preview` |
 
 ## Exit codes
 

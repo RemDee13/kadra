@@ -124,6 +124,18 @@ describe('renderStill', () => {
     expect(pixelAt(image, 32, 24)).toEqual([0, 255, 0, 255]);
   });
 
+  it("draws the bundle, CSS and asset roots with network: 'local'", async () => {
+    const local = await launchBrowser({ network: 'local' });
+    try {
+      const css = decodePng(await renderStill({ site, browser: local, composition: 'css' }));
+      expect(pixelAt(css, 32, 24)).toEqual([0x12, 0x34, 0x56, 255]);
+      const asset = decodePng(await renderStill({ site, browser: local, composition: 'asset' }));
+      expect(pixelAt(asset, 32, 24)).toEqual([0, 255, 0, 255]);
+    } finally {
+      await local.close();
+    }
+  });
+
   it('writes the PNG to output', async () => {
     const output = path.join(site.dir, 'nested', 'frame.png');
     const png = await renderStill({ site, browser, composition: 'fill', output });

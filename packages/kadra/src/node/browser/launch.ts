@@ -1,5 +1,6 @@
 import { statfsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Duplex, Readable } from 'node:stream';
@@ -8,7 +9,7 @@ import { z } from 'zod';
 import { startProcess, type ExitStatus, type RunningProcess } from '../process.ts';
 import { CdpConnection, NoResult, PipeTransport } from './cdp.ts';
 import { resolveBrowser, type ResolveBrowserOptions } from './install.ts';
-import { openPage, type Page, type PageSize } from './page.ts';
+import { openPage, type Page, type PageProxy, type PageSize } from './page.ts';
 
 export interface LaunchBrowserOptions extends ResolveBrowserOptions {
   /** Chrome's sandbox. Turn it off only where it cannot work, e.g. as root in a container. */
@@ -17,12 +18,29 @@ export interface LaunchBrowserOptions extends ResolveBrowserOptions {
   args?: readonly string[] | undefined;
   /** How long one DevTools command may take. Default: 60 s. */
   commandTimeoutMs?: number | undefined;
+  /**
+   * What pages may reach. `'all'` (the default): anything the machine can. `'local'`: a
+   * render page reaches only the kadra server of its own site; the internet, the local
+   * network, cloud metadata addresses, DNS and the other ports of this machine fail to
+   * load. Use it when scenes or props come from people you do not trust.
+   */
+  network?: NetworkAccess | undefined;
+}
+
+export type NetworkAccess = 'all' | 'local';
+
+export interface NewPageOptions {
+  /**
+   * With `network: 'local'`, the one origin the page may load from, on 127.0.0.1, e.g.
+   * a site's server; without it the page reaches no network at all.
+   */
+  origin?: string | undefined;
 }
 
 export interface Browser {
   /** Chrome's product string, e.g. `HeadlessChrome/159.0.8154.107`. */
   readonly version: string;
-  newPage(size: PageSize): Promise<Page>;
+  newPage(size: PageSize, options?: NewPageOptions): Promise<Page>;
   /** Closes Chrome and deletes its temporary profile. Safe to call more than once. */
   close(): Promise<void>;
 }
@@ -42,12 +60,14 @@ const MIN_SHARED_MEMORY_BYTES = 512 * 1024 * 1024;
 export interface ChromeArgsOptions extends Pick<LaunchBrowserOptions, 'sandbox' | 'args'> {
   /** Size of /dev/shm on Linux; `null` when there is none. Unused on other systems. */
   sharedMemoryBytes?: number | null | undefined;
+  /** With `network: 'local'`: a port on 127.0.0.1 that drops every connection. */
+  blockingProxyPort?: number | undefined;
 }
 
 /** The flags kadra starts Chrome with. */
 export function chromeArgs(
   profileDir: string,
-  { sandbox = true, args = [], sharedMemoryBytes }: ChromeArgsOptions = {},
+  { sandbox = true, args = [], sharedMemoryBytes, blockingProxyPort }: ChromeArgsOptions = {},
 ): string[] {
   return [
     '--remote-debugging-pipe',
@@ -74,9 +94,43 @@ export function chromeArgs(
     (sharedMemoryBytes !== undefined && sharedMemoryBytes < MIN_SHARED_MEMORY_BYTES)
       ? ['--disable-dev-shm-usage']
       : []),
+    ...(blockingProxyPort === undefined ? [] : localNetworkArgs(blockingProxyPort)),
     ...(sandbox ? [] : ['--no-sandbox']),
     ...args,
   ];
+}
+
+/**
+ * Every connection, whatever the protocol, goes to a proxy that drops it. A page that may
+ * reach one origin gets a browser context whose proxy lets that host and port through.
+ */
+function localNetworkArgs(proxyPort: number): string[] {
+  return [
+    `--proxy-server=${blockingProxyUrl(proxyPort)}`,
+    // Without <-loopback>, Chrome would connect to localhost and 127.0.0.1 directly.
+    '--proxy-bypass-list=<-loopback>',
+    // No DNS lookups either: a lookup alone can carry data out.
+    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+    '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
+  ];
+}
+
+function blockingProxyUrl(port: number): string {
+  return `http://127.0.0.1:${String(port)}`;
+}
+
+/** The proxy of a page that may reach only `origin`, under `network: 'local'`. */
+export function pageProxy(proxyPort: number, origin: string): PageProxy {
+  const url = new URL(origin);
+  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.port === '') {
+    throw new Error(
+      `With network: 'local', a page may load only from http://127.0.0.1:<port>, got ${origin}`,
+    );
+  }
+  return {
+    server: blockingProxyUrl(proxyPort),
+    bypassList: `<-loopback>;127.0.0.1:${url.port}`,
+  };
 }
 
 /** The size of /dev/shm on Linux, `null` if there is none, `undefined` on other systems. */
@@ -97,11 +151,22 @@ export function launchBrowser(options: LaunchBrowserOptions = {}): Promise<Brows
 
 /** {@link launchBrowser} with the process details that tests check. */
 export async function launchChrome(options: LaunchBrowserOptions = {}): Promise<ChromeBrowser> {
+  // Checked at run time too: a JavaScript caller could pass a typo and get no protection.
+  const network: unknown = options.network ?? 'all';
+  if (network !== 'all' && network !== 'local') {
+    throw new TypeError(`network must be 'all' or 'local', got ${JSON.stringify(network)}`);
+  }
   const executablePath = resolveBrowser(options);
   const profileDir = await mkdtemp(path.join(tmpdir(), 'kadra-chrome-'));
   let chrome: RunningProcess | undefined;
+  let proxy: BlockingProxy | undefined;
   try {
-    const args = chromeArgs(profileDir, { ...options, sharedMemoryBytes: sharedMemorySize() });
+    proxy = network === 'local' ? await startBlockingProxy() : undefined;
+    const args = chromeArgs(profileDir, {
+      ...options,
+      sharedMemoryBytes: sharedMemorySize(),
+      blockingProxyPort: proxy?.port,
+    });
     chrome = await startProcess(executablePath, args, {
       stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
     });
@@ -125,20 +190,57 @@ export async function launchChrome(options: LaunchBrowserOptions = {}): Promise<
       }
       throw new Error(`Chrome did not start${stderr()}`, { cause: error });
     }
-    return new ChromeBrowser(chrome, connection, profileDir, product);
+    return new ChromeBrowser(chrome, connection, profileDir, product, proxy);
   } catch (error) {
     await chrome?.stop(EXIT_GRACE_MS);
+    await proxy?.close();
     await removeProfile(profileDir);
     throw error;
   }
 }
 
+interface BlockingProxy {
+  readonly port: number;
+  close(): Promise<void>;
+}
+
+/** A port on 127.0.0.1 that accepts connections and drops them at once. */
+async function startBlockingProxy(): Promise<BlockingProxy> {
+  const server: Server = createServer((socket) => {
+    socket.on('error', () => undefined);
+    socket.destroy();
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      server.off('error', reject);
+      resolve();
+    });
+  });
+  const address = server.address();
+  if (address === null || typeof address === 'string') {
+    server.close();
+    throw new Error('Could not start the blocking proxy for network: local');
+  }
+  return {
+    port: address.port,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      }),
+  };
+}
+
 export class ChromeBrowser implements Browser {
   readonly version: string;
+  readonly network: NetworkAccess;
   readonly pid: number;
   readonly profileDir: string;
   readonly #chrome: RunningProcess;
   readonly #connection: CdpConnection;
+  readonly #proxy: BlockingProxy | undefined;
   #closing: Promise<void> | undefined;
 
   constructor(
@@ -146,17 +248,24 @@ export class ChromeBrowser implements Browser {
     connection: CdpConnection,
     profileDir: string,
     version: string,
+    proxy?: BlockingProxy,
   ) {
     this.#chrome = chrome;
     this.#connection = connection;
+    this.#proxy = proxy;
     this.pid = chrome.pid;
     this.profileDir = profileDir;
     this.version = version;
+    this.network = proxy ? 'local' : 'all';
   }
 
-  newPage(size: PageSize): Promise<Page> {
-    if (this.#closing) return Promise.reject(new Error('Browser is closed'));
-    return openPage(this.#connection, size);
+  async newPage(size: PageSize, options: NewPageOptions = {}): Promise<Page> {
+    if (this.#closing) throw new Error('Browser is closed');
+    const proxy =
+      this.#proxy && options.origin !== undefined
+        ? pageProxy(this.#proxy.port, options.origin)
+        : undefined;
+    return openPage(this.#connection, size, proxy);
   }
 
   close(): Promise<void> {
@@ -177,6 +286,7 @@ export class ChromeBrowser implements Browser {
       }
     } finally {
       this.#connection.close();
+      await this.#proxy?.close();
       await removeProfile(this.profileDir);
     }
   }
