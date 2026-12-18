@@ -3,3 +3,6 @@ contact_links:
   - name: Documentation
     url: https://github.com/RemDee13/kadra/blob/main/docs/README.md
     about: Guides and reference for kadra.
+  - name: Report a vulnerability
+    url: https://github.com/RemDee13/kadra/security/advisories/new
+    about: Privately, as SECURITY.md describes. Please do not open a public issue.
