@@ -1,0 +1,38 @@
+name: Bug report
+description: Something in kadra does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please check the [troubleshooting page](https://github.com/RemDee13/kadra/blob/main/docs/troubleshooting.md) first.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Include the full error message.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How to reproduce
+      description: The smallest scene and the command or code that show the problem.
+      render: tsx
+    validations:
+      required: true
+  - type: input
+    id: kadra-version
+    attributes:
+      label: kadra version
+      placeholder: '0.1.0'
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Node.js, ffmpeg and operating system
+      description: The output of `node --version`, the first line of `ffmpeg -version`, and your OS and version.
+      placeholder: 'Node.js 22.18.0, ffmpeg 7.1, Ubuntu 24.04'
+    validations:
+      required: true

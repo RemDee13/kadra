@@ -6,10 +6,12 @@
   <a href="https://github.com/RemDee13/kadra/actions/workflows/ci.yml"><img src="https://github.com/RemDee13/kadra/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
 </p>
 
-> [!WARNING]
-> **kadra is in early development.** Version 0.0.1 is on npm to hold the name, and 0.1 follows with the browser preview and the documentation. Today kadra renders compositions with images, fonts, video and sound to H.264, ProRes, VP9 with alpha and PNG sequences, from Node or with the `kadra` command, and `kadra preview` shows them in the browser; the preview reaches npm with 0.1. The code on this page shows the API planned for 0.1, and it will change while the library is being built. The [roadmap](#roadmap) shows where things stand.
+> [!NOTE]
+> **kadra is young.** Version 0.1 renders scenes with images, fonts, video and sound to H.264, ProRes, VP9 with alpha and PNG sequences, from Node or with the `kadra` command, and `kadra preview` shows them in the browser. Versions 0.x are experimental: the API may change between minor versions, and the [changelog](CHANGELOG.md) says how.
 
 kadra is a TypeScript library for making videos with code. You describe a video as React components, kadra opens them in headless Chrome, captures every frame and hands the frames to ffmpeg. The name comes from *кадр*, Russian for “frame”.
+
+The [documentation](docs/README.md) has guides and the full reference.
 
 ## A first look
 
@@ -101,7 +103,7 @@ try {
 - **Local by design.** Renders run on your machine or your server, with no accounts, license keys or cloud services.
 - **Permissive all the way down.** kadra is Apache-2.0, and CI fails if any dependency, dev tools included, is not MIT, Apache-2.0, BSD, 0BSD or ISC. The few dev-only exceptions are listed by name in the license check.
 
-### What works today
+### In practice
 
 `bundle()` and `renderStill()` render any frame of a composition to PNG, with or without alpha. This frame comes from [`examples/lower-third`](examples/lower-third/index.tsx):
 
@@ -180,23 +182,24 @@ The `kadra` command does the same from a terminal, as in the [first look](#a-fir
 5. **Decode video with ffmpeg.** A `<Video>` asks the frame server for its frame: ffmpeg decodes the source in order to RGBA, and the page draws it on a canvas. Seeking backwards or far ahead restarts the decoder with `-ss`.
 6. **Encode in order.** Several tabs render in parallel, and a reorder buffer feeds the frames to a single ffmpeg process in the right order.
 7. **Mix audio.** Every frame reports the sounds it plays. After the frames, ffmpeg decodes the part of each file that was heard, at its speed, and kadra mixes them sample by sample with the volume of each frame. ffmpeg then adds the mix to the file.
-8. **Same pixels everywhere.** WebGL runs in software by default (SwiftShader through ANGLE), so a laptop and a server produce the same frames. GPU rendering is an option.
+8. **Same pixels everywhere.** WebGL runs in software (SwiftShader through ANGLE), so a laptop and a server produce the same frames.
 
 `kadra preview` takes the same steps in your own browser, with Vite's dev server in place of the build. The render page runs in a frame of the preview page and draws each frame through the same readiness rule and frame server, and a test checks that a preview frame matches the rendered one. When a scene file changes, Vite reloads the frame, and the preview draws the frame you were on again.
 
-## Planned for 0.1
+## What's in 0.1
 
-| Area | What's included |
-| --- | --- |
-| Scenes | `defineComposition`, `Sequence`, `Layer`, `useFrame`, `useTimeline` |
-| Animation | `interpolate`, easing curves, `keyframes` |
-| Media | `Image`, `Video`, `Audio`, font loading, `useHold` to delay a capture |
-| Output | PNG stills, H.264, ProRes 422 and 4444, VP9 with alpha, PNG sequences |
-| Rendering | parallel tabs, progress reporting, cancellation with `AbortSignal` |
-| CLI | `kadra render`, `kadra still`, `kadra compositions`, `kadra preview`, `kadra browser install` |
-| Preview | pick a composition, scrub frame by frame, edit props in the browser |
+| Area | What's included | Guide |
+| --- | --- | --- |
+| Scenes | `defineComposition`, `Sequence`, `Layer`, `useFrame`, `useTimeline` | [Compositions and time](docs/compositions.md) |
+| Animation | `interpolate`, easing curves, `keyframes` | [Animation](docs/animation.md) |
+| Media | `Image`, `Video`, `Audio`, `useFonts`, asset roots | [Images, fonts, video and sound](docs/media.md) |
+| Readiness | holds, fonts, image decoding, `useHold` | [When a frame is ready](docs/readiness.md) |
+| Output | PNG stills, H.264, ProRes 422 and 4444, VP9 with alpha, PNG sequences, mixed sound | [Rendering from Node](docs/rendering.md) |
+| Rendering | parallel tabs, progress, ranges, cancellation with `AbortSignal` | [Rendering from Node](docs/rendering.md) |
+| CLI | `kadra render`, `still`, `compositions`, `preview`, `browser install` | [The `kadra` command](docs/cli.md) |
+| Preview | pick a composition, step frame by frame, edit props, hot reload | [Preview](docs/preview.md) |
 
-After 0.1: a real-time player with sound, volume curves, transitions, captions, 3D and Lottie as separate modules, and Windows in CI.
+After 0.1: a real-time player with sound, transitions, captions, 3D and Lottie as separate modules, and Windows.
 
 ## Requirements
 
@@ -215,7 +218,9 @@ After 0.1: a real-time player with sound, volume curves, transitions, captions, 
 - [x] `renderVideo`: parallel tabs, codecs, alpha, audio mix, progress, cancellation
 - [x] CLI: `render`, `still`, `compositions`, `browser install`, with the README's quick start checked in CI
 - [x] Browser preview with hot reload
-- [ ] Documentation and the 0.1 release on npm
+- [x] Documentation and the 0.1 release on npm
+- [ ] Windows
+- [ ] A real-time player with sound in the preview
 
 ## Contributing
 
