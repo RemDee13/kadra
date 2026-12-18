@@ -46,7 +46,7 @@ export interface Site {
 export const ENTRY_ID = 'kadra:entry';
 const RESOLVED_ENTRY_ID = `\0${ENTRY_ID}`;
 const ENTRY_FILE = 'entry.js';
-const MEDIA_FILE = /\.(mp4|m4v|mov|webm|mkv|mp3|m4a|aac|wav|flac|ogg|opus)$/i;
+const MEDIA_FILE = /\.(mp4|m4v|mov|webm|mkv|gif|mp3|m4a|aac|wav|flac|ogg|opus)$/i;
 
 /** Builds the project with Vite into a temporary folder and serves it on 127.0.0.1. */
 export async function bundle(options: BundleOptions): Promise<Site> {

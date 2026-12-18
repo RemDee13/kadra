@@ -14,19 +14,47 @@ export function inputPath(input: MediaInput): string {
   return typeof input === 'string' ? input : input.path;
 }
 
-// The demuxers of the formats kadra reads. Others, an HLS playlist or a concat list above
-// all, can lead ffmpeg on to other files or the network, so they are not opened.
-const INPUT_FORMATS = 'mov,matroska,mp3,aac,wav,flac,ogg';
+// The demuxers of the formats kadra reads. None of them opens another file or a URL: the
+// AVI demuxer opens only subtitles held in the file itself, and only as SRT or ASS, which
+// the list then refuses. Others, an HLS playlist or a concat list above all, can lead
+// ffmpeg on to other files or the network, so they are not opened.
+const INPUT_FORMATS = [
+  'mov',
+  'matroska',
+  'mp3',
+  'aac',
+  'wav',
+  'flac',
+  'ogg',
+  'avi',
+  'mpegts',
+  'mpeg',
+  'mxf',
+  'asf',
+  'flv',
+  'dv',
+  'gif',
+].join(',');
 
-/** Input options that keep ffmpeg and ffprobe to {@link INPUT_FORMATS}. */
-export const INPUT_FORMAT_ARGS: readonly string[] = ['-format_whitelist', INPUT_FORMATS];
+/**
+ * Input options that keep ffmpeg and ffprobe to {@link INPUT_FORMATS}, read from local
+ * files only.
+ */
+export const INPUT_FORMAT_ARGS: readonly string[] = [
+  '-format_whitelist',
+  INPUT_FORMATS,
+  '-protocol_whitelist',
+  'file',
+];
 
 /** Whether ffmpeg's error says the input is in a format kadra does not read. */
 export function isRefusedFormat(stderr: string): boolean {
   return stderr.includes('not on whitelist');
 }
 
-export const READ_FORMATS = 'MP4, M4V, MOV, M4A, WebM, MKV, MP3, AAC, WAV, FLAC, Ogg or Opus';
+export const READ_FORMATS =
+  'MP4, M4V, MOV, M4A, WebM, MKV, AVI, MPEG-TS (.ts, .mts, .m2ts), MPEG-PS (.mpg, .vob), MXF, ' +
+  'WMV, FLV, DV, GIF, MP3, AAC, WAV, FLAC, Ogg or Opus';
 
 // ffmpeg reads a served file through this descriptor, which kadra opened and checked: by
 // its path, ffmpeg could open another file if a folder on the way became a link.

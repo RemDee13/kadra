@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -150,9 +151,55 @@ it('decodes no file that a folder swapped for a link leads to', async () => {
   }
 });
 
-it('opens no playlist or list that could lead ffmpeg on to other files', async () => {
-  // Both would play without the format list: the segment sits beside them.
+describe('formats from cameras, screen recorders and older tools', () => {
+  const video = ['-f', 'lavfi', '-i', 'testsrc2=size=160x120:rate=25:duration=1'];
+  const sound = ['-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000:duration=1'];
+  const yuv = ['-pix_fmt', 'yuv420p'];
+  const formats = [
+    { file: 'clip.avi', args: [...video, ...sound, ...yuv, '-c:v', 'mpeg4', '-c:a', 'pcm_s16le'] },
+    { file: 'clip.ts', args: [...video, ...sound, ...yuv, '-c:v', 'libx264', '-c:a', 'aac'] },
+    { file: 'clip.mts', args: [...video, ...sound, ...yuv, '-c:v', 'libx264', '-f', 'mpegts'] },
+    { file: 'clip.m2ts', args: [...video, ...sound, ...yuv, '-c:v', 'libx264', '-c:a', 'aac'] },
+    { file: 'clip.mpg', args: [...video, ...sound, ...yuv, '-c:v', 'mpeg2video', '-c:a', 'mp2'] },
+    { file: 'clip.vob', args: [...video, ...sound, ...yuv, '-c:v', 'mpeg2video', '-c:a', 'mp2'] },
+    {
+      file: 'clip.mxf',
+      args: [...video, ...sound, ...yuv, '-c:v', 'mpeg2video', '-c:a', 'pcm_s16le'],
+    },
+    { file: 'clip.wmv', args: [...video, ...sound, ...yuv, '-c:v', 'wmv2', '-c:a', 'wmav2'] },
+    { file: 'clip.flv', args: [...video, ...sound, ...yuv, '-c:v', 'libx264', '-c:a', 'aac'] },
+    {
+      file: 'clip.dv',
+      size: [720, 576],
+      args: [
+        ...['-f', 'lavfi', '-i', 'testsrc2=size=720x576:rate=25:duration=1'],
+        ...sound,
+        ...yuv,
+        ...['-ac', '2', '-c:v', 'dvvideo', '-c:a', 'pcm_s16le', '-f', 'dv'],
+      ],
+    },
+    { file: 'clip.gif', args: [...video] },
+  ];
+
+  it.each(formats)('gives the frames of $file', async ({ file, args, size = [160, 120] }) => {
+    const target = path.join(dir, file);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', ...args, target]);
+    const [width, height] = size;
+    const frame = await server.frame(target, 0.5);
+    expect(frame.width).toBe(width);
+    expect(frame.height).toBe(height);
+    expect(frame.data.length).toBe((width ?? 0) * (height ?? 0) * 4);
+  });
+});
+
+it('opens no playlist, list or image pattern that could lead ffmpeg on to other files', async () => {
+  // All would play without the format list: the segment and the images sit beside them.
   makeClip(path.join(dir, 'segment.ts'), 'testsrc2=size=64x64:rate=10:duration=1');
+  const pattern = path.join(dir, 'still%03d.png');
+  execFileSync('ffmpeg', [
+    ...['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=64x64:rate=10'],
+    ...['-frames:v', '3', pattern],
+  ]);
   const playlist = path.join(dir, 'playlist.m3u8');
   await writeFile(
     playlist,
@@ -160,7 +207,7 @@ it('opens no playlist or list that could lead ffmpeg on to other files', async (
   );
   const list = path.join(dir, 'list.ffconcat');
   await writeFile(list, 'ffconcat version 1.0\nfile segment.ts\n');
-  for (const file of [playlist, list]) {
+  for (const file of [playlist, list, pattern]) {
     await expect(server.frame(file, 0.5)).rejects.toThrow(`${file} is not in a format kadra reads`);
   }
 });

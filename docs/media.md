@@ -65,7 +65,7 @@ System fonts differ between machines. For frames that look the same on a laptop 
 
 ## Video
 
-`<Video>` draws the frames of a video file on a canvas, at the video's own size. kadra reads video and sound in MP4, M4V, MOV, M4A, WebM, MKV, MP3, AAC, WAV, FLAC, Ogg and Opus files. ffmpeg opens no other container, such as an HLS playlist or a concat list, since those can lead it on to other files. Size the video with CSS:
+`<Video>` draws the frames of a video file on a canvas, at the video's own size. kadra reads video in MP4, M4V, MOV, WebM, MKV, AVI, MPEG-TS (`.ts`, `.mts`, `.m2ts`), MPEG-PS (`.mpg`, `.vob`), MXF, WMV, FLV, DV and GIF files, and sound in those and in MP3, M4A, AAC, WAV, FLAC, Ogg and Opus files. A file can be imported when Vite knows its type: MP4, MOV, WebM, GIF, MP3, M4A, AAC, WAV, FLAC, Ogg and Opus; load the others from an asset root. ffmpeg opens no other container, such as an HLS playlist or a concat list, since those can lead it on to other files, and it reads local files only. Size the video with CSS:
 
 ```tsx
 import { Video } from 'kadra-video';
@@ -105,4 +105,4 @@ It takes `src`, `trimStart`, `speed`, `volume` and `muted`, with the same meanin
 
 Every frame reports the sounds it plays. After the frames, kadra mixes them: ffmpeg decodes the part of each file that was heard, at its speed and with its pitch kept, and kadra applies the volume of each frame, sample by sample. A volume function is evaluated once per frame, and kadra ramps between the values, so a fade has no steps. The mix goes into the output as AAC in `.mp4` and `.mkv`, as PCM in `.mov`, as Opus in `.webm`, and as a PCM `audio.wav` beside a PNG sequence.
 
-The preview does not play sound in 0.1.
+The preview does not play sound yet.
