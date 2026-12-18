@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to kadra are listed here. Versions 0.x are experimental: a minor version may change the API, and this file says how.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-12-18
+
+### Added
+
+- `kadra preview` and `startPreview()`: step through the frames of a project in the browser, edit props as JSON, and see the frame update when a scene file is saved. Video frames come from the same ffmpeg frame server as in a render.
+- Documentation in [`docs/`](docs/README.md): getting started, compositions and time, animation, media, readiness, rendering from Node, the `kadra` command, preview and troubleshooting.
+- Issue and pull request templates.
+
+## [0.0.1] - 2026-12-18
+
+The first release, published to reserve the package name.
+
+### Added
+
+- Scene core: `defineComposition` with fixed or computed metadata, `Sequence`, `Layer`, `useFrame`, `useTimeline`, `interpolate`, easing curves, `keyframes` and `useHold`.
+- A readiness rule: a frame is captured once nothing holds it, fonts are loaded, images are decoded and two paints have happened.
+- Chrome Headless Shell 159.0.8154.107: `installBrowser`, `resolveBrowser` and `launchBrowser`, driven over the DevTools Protocol through a pipe, with transparent capture.
+- `bundle()` builds a project with Vite and serves it locally behind an access token; `listCompositions()` and `renderStill()`.
+- Media: `Image`, `useImage`, `useFonts`, `Video` and `useVideoFrame` with frames decoded by ffmpeg, `Audio`, and asset roots with `assetUrl()`.
+- `renderVideo()`: parallel tabs, H.264, ProRes 422 HQ, ProRes 4444, VP9 and PNG sequences, alpha, a sample-accurate audio mix with per-frame volume, progress, ranges and cancellation.
+- The `kadra` command: `render`, `still`, `compositions` and `browser install`.
+
+[0.1.0]: https://github.com/RemDee13/kadra/compare/v0.0.1...v0.1.0
+[0.0.1]: https://github.com/RemDee13/kadra/releases/tag/v0.0.1
