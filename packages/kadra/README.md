@@ -3,6 +3,13 @@
 </p>
 
 <p align="center">
+  <a href="https://www.npmjs.com/package/kadra-video"><img src="https://img.shields.io/npm/dt/kadra-video?label=downloads&color=e07a5f" alt="Downloads from npm"></a>
+  <a href="https://github.com/RemDee13/kadra"><img src="https://img.shields.io/github/stars/RemDee13/kadra?style=flat&label=stars&logo=github&logoColor=white&color=81b29a" alt="GitHub stars"></a>
+  <a href="https://github.com/RemDee13/kadra/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-81b29a" alt="License: Apache-2.0"></a>
+  <a href="https://github.com/RemDee13/kadra#requirements"><img src="https://img.shields.io/badge/node-%E2%89%A5%2022.18-14213d" alt="Node.js 22.18 or newer"></a>
+</p>
+
+<p align="center">
   <img src="https://raw.githubusercontent.com/RemDee13/kadra/main/assets/readme/showreel.gif" width="100%" alt="A GIF rendered by kadra: four title cards push, wipe and crossfade into each other, while a caption lights up word by word.">
 </p>
 
