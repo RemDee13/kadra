@@ -87,6 +87,10 @@ A frame that does not match is written to `out/golden-actual/`; in CI it is uplo
 
 Every dependency, dev tools included, must be licensed under MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, 0BSD or ISC; `pnpm check:licenses` enforces this. GPL, AGPL, MPL and other licenses are not accepted. The rare dev-only exception is allowed by name and license in `scripts/check-licenses.ts`, with the reason next to it. Versions are pinned exactly. Please propose a new dependency in an issue first.
 
+## Releases
+
+A maintainer updates `CHANGELOG.md` and the version in `packages/kadra/package.json`, then pushes a `vX.Y.Z` tag. The Release workflow builds the package and publishes it to npm as a trusted publisher, with provenance; no npm token is kept in the repository or its secrets.
+
 ## License
 
 By contributing, you agree that your contributions are licensed under the [Apache License 2.0](LICENSE).

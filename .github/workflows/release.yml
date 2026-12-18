@@ -1,0 +1,54 @@
+name: Release
+
+# Publishes kadra-video to npm when a v* tag is pushed. npm trusts this workflow as the
+# package's trusted publisher, so no token is stored anywhere, and it records provenance:
+# which commit and which workflow run built the package.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          cache: pnpm
+      - name: Check the tag and npm
+        run: |
+          version="$(node -p "require('./packages/kadra/package.json').version")"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match kadra-video $version"
+            exit 1
+          fi
+          # Trusted publishing needs npm 11.5.1 or later.
+          node -e "
+            const [major, minor, patch] = process.argv[1].split('.').map(Number);
+            if (major < 11 || (major === 11 && (minor < 5 || (minor === 5 && patch < 1)))) {
+              console.error('::error::npm ' + process.argv[1] + ' cannot use trusted publishing');
+              process.exit(1);
+            }
+          " "$(npm --version)"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter kadra-video build
+      - name: Publish
+        working-directory: packages/kadra
+        run: npm publish --provenance --access public
