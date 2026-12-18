@@ -1,4 +1,6 @@
 export { cubicBezier, ease, type CubicBezier, type Easing } from './animation/easing.ts';
+export { parseCaptions, type Caption, type CaptionWord } from './captions/captions.ts';
+export { useCaption, type CurrentCaption } from './captions/use-caption.ts';
 export { interpolate, type InterpolateOptions } from './animation/interpolate.ts';
 export { keyframes, type Keyframe } from './animation/keyframes.ts';
 export { assetUrl } from './media/asset-url.ts';
