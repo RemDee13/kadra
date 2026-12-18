@@ -4,7 +4,7 @@
 
 - Node.js 22.18 or newer.
 - ffmpeg and ffprobe on your `PATH`. kadra runs them as separate programs and does not install them: use your package manager, e.g. `brew install ffmpeg` on macOS or `apt install ffmpeg` on Debian and Ubuntu.
-- macOS or Linux. Windows comes after 0.1.
+- macOS or Linux. Windows comes later.
 - React 19.
 
 ## Install

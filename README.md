@@ -7,11 +7,15 @@
 </p>
 
 > [!NOTE]
-> **kadra is young.** Version 0.1 renders scenes with images, fonts, video and sound to H.264, ProRes, VP9 with alpha and PNG sequences, from Node or with the `kadra` command, and `kadra preview` shows them in the browser. Versions 0.x are experimental: the API may change between minor versions, and the [changelog](CHANGELOG.md) says how.
+> **kadra is young.** Version 0.2 renders scenes with images, fonts, video and sound to H.264, ProRes, VP9 with alpha, GIF and PNG sequences, from Node or with the `kadra` command, and `kadra preview` shows them in the browser. Scenes cut, crossfade, slide, push and wipe into each other, and captions from SRT or WebVTT follow the speech word by word. Versions 0.x are experimental: the API may change between minor versions, and the [changelog](CHANGELOG.md) says how.
 
 kadra is a TypeScript library for making videos with code. You describe a video as React components, kadra opens them in headless Chrome, captures every frame and hands the frames to ffmpeg. The name comes from *кадр*, Russian for “frame”.
 
 The [documentation](docs/README.md) has guides and the full reference.
+
+<p align="center">
+  <img src="./assets/readme/showreel.gif" width="100%" alt="A GIF rendered by kadra from examples/showreel: four title cards push, wipe and crossfade into each other, while a caption at the bottom lights up word by word.">
+</p>
 
 ## A first look
 
@@ -98,7 +102,7 @@ try {
 
 - **The preview shows the frame you will get.** Video frames come from the same ffmpeg-based frame server in the preview and in the render, so the frame you scrub to is the frame in the file.
 - **Colors match ffmpeg.** ffmpeg decodes source video with the BT.709 matrix from the file's own tags, and the output is tagged BT.709, limited range. A clip rendered through kadra matches the same clip passed through ffmpeg alone.
-- **Transparency is a first-class output.** ProRes 4444, VP9 with alpha and PNG sequences keep the alpha channel, so a kadra render can sit on top of footage in an ffmpeg pipeline or a video editor.
+- **Transparency is a first-class output.** ProRes 4444, VP9 with alpha, GIF and PNG sequences keep the alpha channel, so a kadra render can sit on top of footage in an ffmpeg pipeline or a video editor.
 - **A frame is captured only when it is ready.** Nothing holds the frame, fonts are loaded, images are decoded, and two animation frames have been painted after React committed. A fast machine and a slow one capture the same pixels.
 - **Local by design.** Renders run on your machine or your server, with no accounts, license keys or cloud services.
 - **Permissive all the way down.** kadra is Apache-2.0, and CI fails if any dependency, dev tools included, is not MIT, Apache-2.0, BSD, 0BSD or ISC. The few dev-only exceptions are listed by name in the license check.
@@ -144,6 +148,35 @@ function Scene() {
   <img src="./examples/golden/darwin/video-with-title-0045.png" width="100%" alt="A frame rendered by kadra: frame 45 of a colour-bar test clip, with the title “Frame-exact video” in Roboto Slab over it.">
 </p>
 
+`Scenes` plays scenes one after another, and a scene's `transition` brings it in over the one before: `crossfade`, `slide`, `push`, `wipe`, or `custom` with `useSceneTransition()`. Transitions are plain data, so a project can keep them as JSON. `parseCaptions()` reads SRT and WebVTT, and `useCaption()` gives the caption and the word being spoken at each frame. The GIF at the top comes from [`examples/showreel`](examples/showreel/index.tsx):
+
+```tsx
+import { parseCaptions, Scene, Scenes, useCaption } from 'kadra-video';
+import vtt from './captions.vtt?raw';
+
+const captions = parseCaptions(vtt);
+
+function Showreel() {
+  const caption = useCaption(captions);
+  return (
+    <>
+      <Scenes>
+        <Scene duration={60}><Title text="kadra" /></Scene>
+        <Scene duration={70} transition={{ type: 'push', frames: 16, from: 'right' }}>
+          <Title text="Scenes" />
+        </Scene>
+        <Scene duration={70} transition={{ type: 'wipe', frames: 16, from: 'left' }}>
+          <Title text="Captions" />
+        </Scene>
+      </Scenes>
+      {caption && <Subtitle words={caption.words} spoken={caption.word} />}
+    </>
+  );
+}
+```
+
+`kadra render showreel.tsx showreel out/showreel.gif` writes a looping GIF with one palette for every frame.
+
 Files outside the project come from asset roots: `bundle({ assetRoots: { footage: '/data/footage' } })` serves them, and `assetUrl('footage', 'day 1/clip.mp4')` gives their URL in a scene.
 
 `renderVideo()` renders a whole composition, or a range of it, to a file. Several tabs draw frames at once, and the frames reach ffmpeg in order. `<Audio>` and the sound of `<Video>` are mixed into the file, to the sample, with their volume frame by frame:
@@ -156,7 +189,7 @@ try {
   await renderVideo({
     site,
     composition: 'video-with-title',
-    output: 'out/video-with-title.mp4', // or codec: 'prores' | 'prores-4444' | 'vp9' | 'png'
+    output: 'out/video-with-title.mp4', // or codec: 'prores' | 'prores-4444' | 'vp9' | 'gif' | 'png'
     onProgress: ({ encodedFrames, totalFrames }) => console.log(`${encodedFrames}/${totalFrames}`),
     signal: AbortSignal.timeout(60_000),
   });
@@ -165,7 +198,7 @@ try {
 }
 ```
 
-H.264 and ProRes come out tagged BT.709, limited range. ProRes 4444, VP9 and PNG sequences keep the alpha channel with `alpha: true`. On a MacBook Air with an M2 and 8 GB of memory, the 720p examples render at 10 to 15 frames per second with two tabs.
+H.264 and ProRes come out tagged BT.709, limited range. ProRes 4444, VP9, GIF and PNG sequences keep the alpha channel with `alpha: true`. On a MacBook Air with an M2 and 8 GB of memory, the 720p examples render at 10 to 15 frames per second with two tabs.
 
 The `kadra` command does the same from a terminal, as in the [first look](#a-first-look). It prints the progress on one line, and Ctrl+C stops a render and deletes the unfinished file.
 
@@ -186,27 +219,29 @@ The `kadra` command does the same from a terminal, as in the [first look](#a-fir
 
 `kadra preview` takes the same steps in your own browser, with Vite's dev server in place of the build. The render page runs in a frame of the preview page and draws each frame through the same readiness rule and frame server, and a test checks that a preview frame matches the rendered one. When a scene file changes, Vite reloads the frame, and the preview draws the frame you were on again.
 
-## What's in 0.1
+## What's in 0.2
 
 | Area | What's included | Guide |
 | --- | --- | --- |
 | Scenes | `defineComposition`, `Sequence`, `Layer`, `useFrame`, `useTimeline` | [Compositions and time](docs/compositions.md) |
 | Animation | `interpolate`, easing curves, `keyframes` | [Animation](docs/animation.md) |
-| Media | `Image`, `Video`, `Audio`, `useFonts`, asset roots | [Images, fonts, video and sound](docs/media.md) |
+| Transitions | `Scenes`, `Scene`: crossfade, slide, push, wipe, custom with `useSceneTransition` | [Scenes and transitions](docs/scenes.md) |
+| Captions | `parseCaptions` for SRT and WebVTT, `useCaption`, word by word | [Captions](docs/captions.md) |
+| Media | `Image`, `Video`, `Audio`, `useFonts`, asset roots; video from MP4, MOV, WebM, MKV, AVI, MPEG-TS, MPEG-PS, MXF, WMV, FLV, DV and GIF | [Images, fonts, video and sound](docs/media.md) |
 | Readiness | holds, fonts, image decoding, `useHold` | [When a frame is ready](docs/readiness.md) |
-| Output | PNG stills, H.264, ProRes 422 and 4444, VP9 with alpha, PNG sequences, mixed sound | [Rendering from Node](docs/rendering.md) |
+| Output | PNG stills, H.264, ProRes 422 and 4444, VP9 with alpha, GIF, PNG sequences, mixed sound | [Rendering from Node](docs/rendering.md) |
 | Rendering | parallel tabs, progress, ranges, cancellation with `AbortSignal` | [Rendering from Node](docs/rendering.md) |
 | CLI | `kadra render`, `still`, `compositions`, `preview`, `browser install` | [The `kadra` command](docs/cli.md) |
 | Preview | pick a composition, step frame by frame, edit props, hot reload | [Preview](docs/preview.md) |
 
-After 0.1: a real-time player with sound, transitions, captions, 3D and Lottie as separate modules, and Windows.
+Next: a real-time player with sound, 3D and Lottie as separate modules, and Windows.
 
 ## Requirements
 
 - Node.js 22.18 or newer
 - ffmpeg on your `PATH`. kadra runs it as an external process and doesn't bundle it.
 - Chrome Headless Shell, downloaded with `kadra browser install` into your user cache or into the project
-- macOS or Linux. Windows support comes after 0.1; the code is written to be cross-platform from the start.
+- macOS or Linux. Windows support comes later; the code is written to be cross-platform from the start.
 
 ## Roadmap
 
@@ -219,6 +254,7 @@ After 0.1: a real-time player with sound, transitions, captions, 3D and Lottie a
 - [x] CLI: `render`, `still`, `compositions`, `browser install`, with the README's quick start checked in CI
 - [x] Browser preview with hot reload
 - [x] Documentation and the 0.1 release on npm
+- [x] Scenes with transitions, captions from SRT and WebVTT, GIF output, more video formats (0.2)
 - [ ] Windows
 - [ ] A real-time player with sound in the preview
 

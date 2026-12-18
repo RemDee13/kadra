@@ -71,4 +71,4 @@ const x = keyframes(frame, [
 
 ## Springs, paths and more
 
-kadra 0.1 has no spring or path helpers. Any library that computes a value from a number works, as long as the frame number is the input: animation libraries that run on their own clock do not, because kadra draws frames out of order and at its own pace.
+kadra has no spring or path helpers yet. Any library that computes a value from a number works, as long as the frame number is the input: animation libraries that run on their own clock do not, because kadra draws frames out of order and at its own pace.

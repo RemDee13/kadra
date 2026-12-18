@@ -4,6 +4,24 @@ All notable changes to kadra are listed here. Versions 0.x are experimental: a m
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-19
+
+### Added
+
+- `Scenes` and `Scene` play scenes one after another, cut or brought in by a transition: `crossfade`, `slide`, `push`, `wipe`, or `custom`. Transitions are plain data that a project can store as JSON. `useSceneTransition()` gives a scene its progress in and out, for effects of your own, and `scenesDuration()` the length of a run of scenes.
+- `parseCaptions()` reads SubRip and WebVTT captions, WebVTT word timestamps included, and `useCaption()` gives the caption and the word being spoken at each frame.
+- GIF output: `codec: 'gif'`, or `kadra render … out.gif`. One palette is built from every frame, so colours do not flicker, and memory does not grow with the length. `alpha: true` keeps clear pixels clear. Above 50 fps, the GIF keeps every second or third frame, since browsers slow shorter GIF frames.
+- Video in AVI, MPEG-TS (`.ts`, `.mts`, `.m2ts`, as from AVCHD cameras and OBS), MPEG-PS (`.mpg`, `.vob`), MXF, WMV, FLV, DV and GIF files. None of their ffmpeg demuxers opens another file or a URL. Vite imports GIF files; load the others from an asset root.
+- `examples/showreel`: scenes with transitions and word-by-word captions, rendered to GIF.
+
+### Fixed
+
+- A video that cannot seek to its own start, such as an FLV file without an index, gave no frames at its start. kadra no longer seeks when it decodes from the start.
+
+### Security
+
+- ffmpeg and ffprobe read media from local files only.
+
 ## [0.1.3] - 2026-12-18
 
 ### Security
@@ -48,6 +66,7 @@ The first release, published to reserve the package name.
 - `renderVideo()`: parallel tabs, H.264, ProRes 422 HQ, ProRes 4444, VP9 and PNG sequences, alpha, a sample-accurate audio mix with per-frame volume, progress, ranges and cancellation.
 - The `kadra` command: `render`, `still`, `compositions` and `browser install`.
 
+[0.2.0]: https://github.com/RemDee13/kadra/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/RemDee13/kadra/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/RemDee13/kadra/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/RemDee13/kadra/compare/v0.1.0...v0.1.1
