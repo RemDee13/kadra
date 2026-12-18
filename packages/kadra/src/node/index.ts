@@ -13,6 +13,12 @@ export { launchBrowser, type Browser, type LaunchBrowserOptions } from './browse
 export type { Page, PageSize, ScreenshotOptions } from './browser/page.ts';
 export { bundle, type BundleOptions, type Site } from './bundle.ts';
 export {
+  DEFAULT_PREVIEW_PORT,
+  startPreview,
+  type Preview,
+  type PreviewOptions,
+} from './preview/preview.ts';
+export {
   listCompositions,
   renderStill,
   type BrowserChoice,

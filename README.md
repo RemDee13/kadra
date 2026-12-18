@@ -7,7 +7,7 @@
 </p>
 
 > [!WARNING]
-> **kadra is in early development.** Version 0.0.1 is on npm to hold the name, and 0.1 follows with the browser preview and the documentation. Today kadra renders compositions with images, fonts, video and sound to H.264, ProRes, VP9 with alpha and PNG sequences, from Node or with the `kadra` command; the browser preview comes next. The code on this page shows the API planned for 0.1, and it will change while the library is being built. The [roadmap](#roadmap) shows where things stand.
+> **kadra is in early development.** Version 0.0.1 is on npm to hold the name, and 0.1 follows with the browser preview and the documentation. Today kadra renders compositions with images, fonts, video and sound to H.264, ProRes, VP9 with alpha and PNG sequences, from Node or with the `kadra` command, and `kadra preview` shows them in the browser; the preview reaches npm with 0.1. The code on this page shows the API planned for 0.1, and it will change while the library is being built. The [roadmap](#roadmap) shows where things stand.
 
 kadra is a TypeScript library for making videos with code. You describe a video as React components, kadra opens them in headless Chrome, captures every frame and hands the frames to ffmpeg. The name comes from *кадр*, Russian for “frame”.
 
@@ -67,6 +67,8 @@ npx kadra render scenes.tsx intro out/intro.mp4 --props '{"title":"Episode 12"}'
 ```
 
 `npx kadra compositions scenes.tsx` lists the compositions of a project, `npx kadra still scenes.tsx intro out/frame.png --frame 45` renders one frame, and `npx kadra render --help` shows every option.
+
+While you work on a scene, `npx kadra preview scenes.tsx` serves it to your browser at `http://127.0.0.1:4100/…`: pick a composition, step through it with the slider or the arrow keys, and edit its props as JSON. Saving `scenes.tsx` reloads the frame you are on.
 
 Or from your own Node code:
 
@@ -180,6 +182,8 @@ The `kadra` command does the same from a terminal, as in the [first look](#a-fir
 7. **Mix audio.** Every frame reports the sounds it plays. After the frames, ffmpeg decodes the part of each file that was heard, at its speed, and kadra mixes them sample by sample with the volume of each frame. ffmpeg then adds the mix to the file.
 8. **Same pixels everywhere.** WebGL runs in software by default (SwiftShader through ANGLE), so a laptop and a server produce the same frames. GPU rendering is an option.
 
+`kadra preview` takes the same steps in your own browser, with Vite's dev server in place of the build. The render page runs in a frame of the preview page and draws each frame through the same readiness rule and frame server, and a test checks that a preview frame matches the rendered one. When a scene file changes, Vite reloads the frame, and the preview draws the frame you were on again.
+
 ## Planned for 0.1
 
 | Area | What's included |
@@ -210,7 +214,7 @@ After 0.1: a real-time player with sound, volume curves, transitions, captions, 
 - [x] Media: images, fonts, the video frame server, audio clips
 - [x] `renderVideo`: parallel tabs, codecs, alpha, audio mix, progress, cancellation
 - [x] CLI: `render`, `still`, `compositions`, `browser install`, with the README's quick start checked in CI
-- [ ] Browser preview with hot reload
+- [x] Browser preview with hot reload
 - [ ] Documentation and the 0.1 release on npm
 
 ## Contributing

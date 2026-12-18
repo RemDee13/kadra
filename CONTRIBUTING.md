@@ -52,6 +52,13 @@ pnpm test:browser
 
 The command builds the package first, because the projects it renders import the built `kadra-video`, and then runs `kadra browser install`: the first time, it downloads Chrome Headless Shell (about 200 MB unpacked) into your user cache. Set `KADRA_CACHE_DIR` to put it somewhere else.
 
+To look at a project while you change kadra or an example, build the package and run the preview from the repository. It reloads when the example changes; after a change to kadra, run `pnpm build` and start it again:
+
+```bash
+pnpm build
+node packages/kadra/dist/node/cli/bin.js preview examples/hello-world/index.tsx
+```
+
 These tests also render frames of the projects in `examples/` and compare them with the reference frames in `examples/golden/<platform>/`. If your change is meant to alter frames, render new references and look at every changed image before you commit it:
 
 ```bash

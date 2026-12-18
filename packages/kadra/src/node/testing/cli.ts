@@ -8,6 +8,10 @@ export interface KadraRun {
   child: ChildProcess;
   /** Resolves when the command has exited. */
   done: Promise<{ code: number | null; stdout: string; stderr: string }>;
+  /** What the command has printed so far. */
+  output(): { stdout: string; stderr: string };
+  /** Resolves once stdout contains `text`. */
+  waitForStdout(text: string): Promise<void>;
   /** Resolves once stderr contains `text`. */
   waitForStderr(text: string): Promise<void>;
 }
@@ -18,38 +22,39 @@ export function startKadra(args: readonly string[], cwd: string): KadraRun {
     cwd,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  let stdout = '';
-  let stderr = '';
-  const watchers: { text: string; resolve: () => void }[] = [];
-  child.stdout.on('data', (chunk: Buffer) => {
-    stdout += chunk.toString('utf8');
-  });
-  child.stderr.on('data', (chunk: Buffer) => {
-    stderr += chunk.toString('utf8');
-    for (const watcher of [...watchers]) {
-      if (stderr.includes(watcher.text)) {
-        watchers.splice(watchers.indexOf(watcher), 1);
-        watcher.resolve();
+  const output = { stdout: '', stderr: '' };
+  const watchers: { stream: keyof typeof output; text: string; resolve: () => void }[] = [];
+  for (const stream of ['stdout', 'stderr'] as const) {
+    child[stream].on('data', (chunk: Buffer) => {
+      output[stream] += chunk.toString('utf8');
+      for (const watcher of [...watchers]) {
+        if (watcher.stream === stream && output[stream].includes(watcher.text)) {
+          watchers.splice(watchers.indexOf(watcher), 1);
+          watcher.resolve();
+        }
       }
-    }
-  });
+    });
+  }
+  const waitFor = (stream: keyof typeof output, text: string) =>
+    output[stream].includes(text)
+      ? Promise.resolve()
+      : new Promise<void>((resolve) => {
+          watchers.push({ stream, text, resolve });
+        });
   const done = new Promise<{ code: number | null; stdout: string; stderr: string }>(
     (resolve, reject) => {
       child.once('error', reject);
       child.once('close', (code) => {
-        resolve({ code, stdout, stderr });
+        resolve({ code, ...output });
       });
     },
   );
   return {
     child,
     done,
-    waitForStderr: (text) =>
-      stderr.includes(text)
-        ? Promise.resolve()
-        : new Promise((resolve) => {
-            watchers.push({ text, resolve });
-          }),
+    output: () => ({ ...output }),
+    waitForStdout: (text) => waitFor('stdout', text),
+    waitForStderr: (text) => waitFor('stderr', text),
   };
 }
 

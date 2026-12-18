@@ -93,6 +93,27 @@ describe('kadra command', () => {
     });
   });
 
+  it('serves a preview until Ctrl+C', async () => {
+    const run = startKadra(['preview', 'hello-world/index.tsx', '--port', '0'], examples);
+    try {
+      await Promise.race([
+        run.waitForStdout('Press Ctrl+C to stop.'),
+        run.done.then(({ stderr }) => Promise.reject(new Error(stderr))),
+      ]);
+      const url = /at (http:\/\/127\.0\.0\.1:\d+\/[\w-]+\/)\n/.exec(run.output().stdout)?.[1];
+      if (url === undefined) throw new Error(`No address in ${run.output().stdout}`);
+      const page = await fetch(url);
+      expect(page.status).toBe(200);
+      expect(await page.text()).toContain('<title>index.tsx · kadra preview</title>');
+      expect((await fetch(`${url}render/`)).status).toBe(200);
+    } finally {
+      run.child.kill('SIGINT');
+    }
+    const result = await run.done;
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe('');
+  });
+
   it('stops on Ctrl+C, deletes the unfinished file and leaves no programs running', async () => {
     const dir = await mkdtemp(path.join(out, 'stopped-'));
     const before = new Set(await renderProcesses());

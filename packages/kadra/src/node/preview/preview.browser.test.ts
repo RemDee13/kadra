@@ -1,0 +1,187 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { launchBrowser, type Browser } from '../browser/launch.ts';
+import type { Page } from '../browser/page.ts';
+import { bundle } from '../bundle.ts';
+import { renderStill } from '../render-still.ts';
+import { decodePng } from '../testing/png.ts';
+import { ssim } from '../testing/ssim.ts';
+import { startPreview } from './preview.ts';
+
+const examples = path.resolve(import.meta.dirname, '../../../../../examples');
+
+/** Resolves with the value of `expression` in the page once it is truthy. */
+function waitFor(page: Page, expression: string, timeoutMs = 20_000): Promise<unknown> {
+  return page.evaluate(
+    `new Promise((resolve, reject) => {
+      const started = Date.now();
+      const check = () => {
+        let value;
+        try { value = ${expression}; } catch { value = undefined; }
+        if (value) resolve(value);
+        else if (Date.now() - started > ${String(timeoutMs)}) {
+          reject(new Error('Timed out waiting for ' + ${JSON.stringify(expression)}));
+        } else setTimeout(check, 50);
+      };
+      check();
+    })`,
+    { timeoutMs: timeoutMs + 5_000 },
+  );
+}
+
+const SHOWN = `document.getElementById('stage').dataset.shown`;
+const IN_FRAME = `document.getElementById('render').contentDocument`;
+
+describe('startPreview', () => {
+  let browser: Browser;
+
+  beforeAll(async () => {
+    browser = await launchBrowser();
+  });
+
+  afterAll(async () => {
+    await browser.close();
+  });
+
+  it('draws a frame as renderStill does, with video frames from the same server', async () => {
+    const entry = path.join(examples, 'video-with-title/index.tsx');
+    const props = { title: 'In the preview' };
+    const preview = await startPreview({ entry, port: 0 });
+    const page = await browser.newPage({ width: 1280, height: 720 });
+    let shown: Buffer;
+    try {
+      await page.goto(preview.renderUrl);
+      await waitFor(page, `typeof window.__kadra === 'object'`);
+      const result = await page.evaluate(
+        `window.__kadra.show('video-with-title', ${JSON.stringify(props)}, 45, {})`,
+      );
+      expect(result).toMatchObject({ ok: true });
+      shown = await page.screenshot();
+    } finally {
+      await page.close();
+      await preview.close();
+    }
+    const site = await bundle({ entry });
+    try {
+      const still = await renderStill({
+        site,
+        browser,
+        composition: 'video-with-title',
+        props,
+        frame: 45,
+      });
+      const score = ssim(decodePng(shown), decodePng(still));
+      expect(score.mean).toBeGreaterThanOrEqual(0.995);
+      expect(score.worst).toBeGreaterThanOrEqual(0.9);
+    } finally {
+      await site.dispose();
+    }
+  });
+
+  it('lists the compositions, steps through frames and takes props', async () => {
+    const preview = await startPreview({
+      entry: path.join(examples, 'hello-world/index.tsx'),
+      port: 0,
+    });
+    const page = await browser.newPage({ width: 1280, height: 800 });
+    try {
+      await page.goto(`${preview.url}?composition=hello-world&frame=30`);
+      expect(await waitFor(page, `${SHOWN} === 'hello-world:30'`)).toBe(true);
+      expect(
+        await page.evaluate(
+          `[...document.getElementById('composition').options].map((option) => option.value)`,
+        ),
+      ).toEqual(['hello-world']);
+      expect(await page.evaluate(`document.getElementById('meta').textContent`)).toMatch(
+        /^1280×720 · 30 fps · 90 frames \(0:03\.000\)/,
+      );
+
+      await page.evaluate(
+        `document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true }))`,
+      );
+      await waitFor(page, `${SHOWN} === 'hello-world:60'`);
+      expect(await page.evaluate(`new URL(location.href).searchParams.get('frame')`)).toBe('60');
+
+      await page.evaluate(`(() => {
+        const props = document.getElementById('props');
+        props.value = '{"title": "From the test"}';
+        props.dispatchEvent(new Event('input'));
+      })()`);
+      await waitFor(page, `${IN_FRAME}.body.textContent.includes('From the test')`);
+
+      await page.evaluate(`(() => {
+        const props = document.getElementById('props');
+        props.value = '{"title": ';
+        props.dispatchEvent(new Event('input'));
+      })()`);
+      expect(await waitFor(page, `document.getElementById('props-error').textContent`)).toMatch(
+        /JSON/,
+      );
+    } finally {
+      await page.close();
+      await preview.close();
+    }
+  });
+
+  it('reloads the frame when a scene file changes, on the same frame', async () => {
+    // Inside the examples, so that the scene finds kadra-video and React.
+    const dir = await mkdtemp(path.join(examples, 'fixtures/.preview-'));
+    const entry = path.join(dir, 'scene.tsx');
+    const scene = (color: string) => `import { defineComposition } from 'kadra-video';
+
+export default defineComposition({
+  id: 'box',
+  component: () => <div id="box" style={{ width: '100%', height: '100%', background: '${color}' }} />,
+  defaultProps: {},
+  metadata: { width: 64, height: 36, fps: 30, durationInFrames: 30 },
+});
+`;
+    await writeFile(entry, scene('rgb(255, 0, 0)'));
+    const preview = await startPreview({ entry, port: 0 });
+    const page = await browser.newPage({ width: 800, height: 600 });
+    try {
+      await page.goto(`${preview.url}?frame=12`);
+      await waitFor(page, `${SHOWN} === 'box:12'`);
+      expect(await page.evaluate(`${IN_FRAME}.getElementById('box').style.background`)).toBe(
+        'rgb(255, 0, 0)',
+      );
+
+      await writeFile(entry, scene('rgb(0, 0, 255)'));
+      await waitFor(
+        page,
+        `${IN_FRAME}.getElementById('box')?.style.background === 'rgb(0, 0, 255)'`,
+      );
+      expect(await page.evaluate(`document.getElementById('frame-number').value`)).toBe('12');
+
+      await writeFile(entry, `${scene('rgb(0, 0, 255)')}\nconst broken = <div>;\n`);
+      expect(
+        await waitFor(page, `document.getElementById('error').textContent || undefined`),
+      ).toMatch(/scene\.tsx/);
+    } finally {
+      await page.close();
+      await preview.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('serves files only below its token', async () => {
+    const preview = await startPreview({
+      entry: path.join(examples, 'hello-world/index.tsx'),
+      port: 0,
+    });
+    try {
+      const origin = new URL(preview.url).origin;
+      expect((await fetch(preview.url)).status).toBe(200);
+      expect((await fetch(`${origin}/`)).status).toBe(404);
+      expect((await fetch(`${origin}/render/`)).status).toBe(404);
+      expect((await fetch(`${preview.url}../package.json`)).status).toBe(404);
+      const outside = await fetch(
+        `${preview.renderUrl}@video?src=${encodeURIComponent('file:///etc/passwd')}&before=1`,
+      );
+      expect(outside.status).toBe(400);
+    } finally {
+      await preview.close();
+    }
+  });
+});

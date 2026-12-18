@@ -1,10 +1,12 @@
 import type { CommandName } from './args.ts';
 
-const PROJECT = `
-Project options:
+const MEDIA = `
   --asset-root <name=folder>  Serve a folder to scenes as assetUrl(name, ...); repeatable
   --ffmpeg <path>             ffmpeg to use (default: ffmpeg on the PATH)
-  --ffprobe <path>            ffprobe to use (default: ffprobe on the PATH)
+  --ffprobe <path>            ffprobe to use (default: ffprobe on the PATH)`;
+
+const PROJECT = `
+Project options:${MEDIA}
   --chrome <path>             A Chrome Headless Shell installed some other way`;
 
 const TEXTS: Readonly<Record<CommandName | 'all', string>> = {
@@ -13,6 +15,7 @@ const TEXTS: Readonly<Record<CommandName | 'all', string>> = {
 Usage:
   kadra render <entry> <composition> <output>   Render a video file or a PNG sequence
   kadra still <entry> <composition> <output>    Render one frame to PNG
+  kadra preview <entry>                          Step through frames in the browser
   kadra compositions <entry>                     List the compositions of a project
   kadra browser install                          Download Chrome Headless Shell
 
@@ -50,6 +53,17 @@ Options:
   --props <json|@file>      Props merged over the composition's defaults
   --alpha                   Transparent where the scene has no background
 ${PROJECT}`,
+
+  preview: `Usage: kadra preview <entry> [options]
+
+Serves the project on 127.0.0.1 to open in a browser: pick a composition, step
+through its frames and edit its props. Saving a scene file reloads the frame.
+
+Options:
+  --port <n>                  Port to listen on (default: 4100, or the next free one;
+                              0 for any)${MEDIA}
+
+Press Ctrl+C to stop.`,
 
   compositions: `Usage: kadra compositions <entry> [options]
 

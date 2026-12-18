@@ -96,13 +96,18 @@ export function parseRange(header: string | undefined, size: number): Range {
   return { start, end };
 }
 
-export async function startServer(options: ServerOptions): Promise<Server> {
-  const roots = options.assetRoots ?? {};
+/** Throws for a root name that `assetUrl()` could not produce. */
+export function checkAssetRoots(roots: AssetRoots): void {
   for (const name of Object.keys(roots)) {
     if (!ROOT_NAME.test(name)) {
       throw new RangeError(`Asset root name "${name}" may only use letters, digits, "-" and "_"`);
     }
   }
+}
+
+export async function startServer(options: ServerOptions): Promise<Server> {
+  const roots = options.assetRoots ?? {};
+  checkAssetRoots(roots);
   const token = randomUUID();
   // Known once the server listens, before any request can arrive.
   let origin = '';
@@ -160,7 +165,9 @@ async function handle(
     return;
   }
   if (segments.length === 2 && segments[1] === VIDEO_SEGMENT && options.videoFrames) {
-    await sendVideoFrame(options, roots, token, url, options.videoFrames, response);
+    await sendVideoFrame(url, options.videoFrames, response, (src) =>
+      resolveOwnUrl(options.siteDir, roots, url.origin, token, src),
+    );
     return;
   }
   const file = await resolveServedFile(options.siteDir, roots, segments.slice(1));
@@ -168,7 +175,15 @@ async function handle(
     response.writeHead(404).end();
     return;
   }
+  sendFile(request, response, file);
+}
 
+/** Sends a file, or the byte range the request asks for. */
+export function sendFile(
+  request: IncomingMessage,
+  response: ServerResponse,
+  file: { path: string; size: number },
+): void {
   const headers = {
     'Accept-Ranges': 'bytes',
     'Content-Type':
@@ -197,7 +212,7 @@ async function handle(
 }
 
 /** The file behind a path below the token: a bundle file or one in an asset root. */
-async function resolveServedFile(
+export async function resolveServedFile(
   siteDir: string,
   roots: AssetRoots,
   rest: readonly string[],
@@ -229,13 +244,15 @@ async function resolveOwnUrl(
   return resolveServedFile(siteDir, roots, segments.slice(1));
 }
 
-async function sendVideoFrame(
-  options: ServerOptions,
-  roots: AssetRoots,
-  token: string,
+/**
+ * Answers `@video?src=…&before=…`. `resolve` maps the page's URL of the video to its file,
+ * or to `'foreign'` for a URL the server does not serve.
+ */
+export async function sendVideoFrame(
   url: URL,
   frames: VideoFrames,
   response: ServerResponse,
+  resolve: (src: string) => Promise<{ path: string } | 'foreign' | undefined>,
 ): Promise<void> {
   const fail = (status: number, message: string) => {
     response.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' }).end(message);
@@ -244,7 +261,7 @@ async function sendVideoFrame(
   const before = Number(url.searchParams.get('before'));
   // The page sends the URL it would load the file from; only files this server serves
   // can be decoded, so a scene cannot make ffmpeg read anything else.
-  const file = await resolveOwnUrl(options.siteDir, roots, url.origin, token, src);
+  const file = await resolve(src);
   if (file === 'foreign') {
     fail(400, `${src} is not served by kadra: use assetUrl() or import the file`);
     return;
@@ -270,7 +287,7 @@ async function sendVideoFrame(
   response.end(frame.data);
 }
 
-function decodeSegments(pathname: string): string[] | undefined {
+export function decodeSegments(pathname: string): string[] | undefined {
   try {
     return pathname.split('/').filter(Boolean).map(decodeURIComponent);
   } catch {

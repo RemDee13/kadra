@@ -5,7 +5,9 @@ import { installBrowser } from '../browser/install.ts';
 import { launchBrowser, type Browser } from '../browser/launch.ts';
 import { bundle, type Site } from '../bundle.ts';
 import { listCompositions, renderStill, type CompositionProps } from '../render-still.ts';
+import { startPreview } from '../preview/preview.ts';
 import { renderVideo } from '../render-video.ts';
+import type { AssetRoots } from '../server.ts';
 import {
   parseCommand,
   UsageError,
@@ -81,6 +83,30 @@ async function run(command: Command, io: CliIo): Promise<void> {
       });
       if (shown >= 0 && io.stderr.isTTY === true) io.stderr.write('\r\x1b[2K');
       io.stdout.write(`Chrome Headless Shell is at ${executable}\n`);
+      return;
+    }
+    case 'preview': {
+      const preview = await startPreview({
+        entry: path.resolve(io.cwd, command.entry),
+        assetRoots: resolveRoots(command.assetRoots, io.cwd),
+        ffmpegPath: command.ffmpegPath,
+        ffprobePath: command.ffprobePath,
+        port: command.port,
+      });
+      try {
+        io.stdout.write(
+          `Preview of ${command.entry} at ${preview.url}\nSaving a scene file reloads it. Press Ctrl+C to stop.\n`,
+        );
+        // Stopping is how a preview ends, so it is not a failure.
+        await new Promise<void>((resolve) => {
+          if (io.signal.aborted) resolve();
+          io.signal.addEventListener('abort', () => {
+            resolve();
+          });
+        });
+      } finally {
+        await preview.close();
+      }
       return;
     }
     case 'compositions':
@@ -174,12 +200,9 @@ async function withSite<T>(
   io: CliIo,
   work: (site: Site, browser: Browser) => Promise<T>,
 ): Promise<T> {
-  const assetRoots = Object.fromEntries(
-    Object.entries(options.assetRoots).map(([name, dir]) => [name, path.resolve(io.cwd, dir)]),
-  );
   const site = await bundle({
     entry: path.resolve(io.cwd, options.entry),
-    assetRoots,
+    assetRoots: resolveRoots(options.assetRoots, io.cwd),
     ffmpegPath: options.ffmpegPath,
     ffprobePath: options.ffprobePath,
   });
@@ -203,6 +226,12 @@ async function withSite<T>(
   } finally {
     await site.dispose();
   }
+}
+
+function resolveRoots(roots: AssetRoots, cwd: string): AssetRoots {
+  return Object.fromEntries(
+    Object.entries(roots).map(([name, dir]) => [name, path.resolve(cwd, dir)]),
+  );
 }
 
 async function readProps(

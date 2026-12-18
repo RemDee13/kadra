@@ -49,10 +49,11 @@ export type Command =
       frame: number;
       alpha: boolean;
     })
+  | (Omit<ProjectOptions, 'chromePath'> & { kind: 'preview'; port: number | undefined })
   | (ProjectOptions & { kind: 'compositions'; json: boolean })
   | { kind: 'browser-install'; project: boolean };
 
-export const COMMAND_NAMES = ['render', 'still', 'compositions', 'browser'] as const;
+export const COMMAND_NAMES = ['render', 'still', 'preview', 'compositions', 'browser'] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
 const project = {
@@ -84,6 +85,15 @@ const stillOptions = {
   alpha: { type: 'boolean' },
 } as const satisfies ParseArgsOptionsConfig;
 
+// The preview draws in the user's own browser, so it takes no --chrome.
+const previewOptions = {
+  'asset-root': project['asset-root'],
+  ffmpeg: project.ffmpeg,
+  ffprobe: project.ffprobe,
+  help: project.help,
+  port: { type: 'string' },
+} as const satisfies ParseArgsOptionsConfig;
+
 const compositionsOptions = {
   ...project,
   json: { type: 'boolean' },
@@ -108,6 +118,8 @@ export function parseCommand(argv: readonly string[]): Command {
       return parseRender(rest);
     case 'still':
       return parseStill(rest);
+    case 'preview':
+      return parsePreview(rest);
     case 'compositions':
       return parseCompositions(rest);
     case 'browser':
@@ -262,6 +274,21 @@ function parseStill(args: readonly string[]): Command {
     props: props(values.props),
     frame: integer('still', 'frame', values.frame, 0) ?? 0,
     alpha: values.alpha === true,
+  };
+}
+
+function parsePreview(args: readonly string[]): Command {
+  const { values, positionals: given } = read('preview', args, previewOptions);
+  if (values.help === true) return { kind: 'help', topic: 'preview' };
+  const [entry = ''] = positionals('preview', given, ['entry']);
+  const { assetRoots, ffmpegPath, ffprobePath } = projectOptions('preview', entry, values);
+  return {
+    kind: 'preview',
+    entry,
+    assetRoots,
+    ffmpegPath,
+    ffprobePath,
+    port: integer('preview', 'port', values.port, 0, 65_535),
   };
 }
 

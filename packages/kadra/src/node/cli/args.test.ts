@@ -92,6 +92,17 @@ describe('parseCommand', () => {
       entry: 'a.tsx',
       json: true,
     });
+    expect(
+      parseCommand(['preview', 'a.tsx', '--port', '0', '--asset-root', 'media=clips']),
+    ).toEqual({
+      kind: 'preview',
+      entry: 'a.tsx',
+      assetRoots: { media: 'clips' },
+      ffmpegPath: undefined,
+      ffprobePath: undefined,
+      port: 0,
+    });
+    expect(parseCommand(['preview', 'a.tsx'])).toMatchObject({ port: undefined });
     expect(parseCommand(['browser', 'install', '--project'])).toEqual({
       kind: 'browser-install',
       project: true,
@@ -99,7 +110,10 @@ describe('parseCommand', () => {
   });
 
   it('explains mistakes', () => {
-    fails(['draw'], 'Unknown command "draw"; kadra has render, still, compositions, browser');
+    fails(
+      ['draw'],
+      'Unknown command "draw"; kadra has render, still, preview, compositions, browser',
+    );
     fails(
       ['render', 'a.tsx', 'intro'],
       'kadra render takes <entry> <composition> <output>, got 2 arguments',
@@ -121,6 +135,11 @@ describe('parseCommand', () => {
       '--asset-root takes name=folder, got "footage"',
     );
     fails(['render', 'a.tsx', 'c', 'o.mp4', '--speed', '2'], "Unknown option '--speed'");
+    fails(
+      ['preview', 'a.tsx', '--port', '70000'],
+      '--port takes a whole number, 0 to 65535; got "70000"',
+    );
+    fails(['preview', 'a.tsx', '--chrome', 'x'], "Unknown option '--chrome'");
     fails(['browser', 'remove'], 'kadra browser knows only "install", got "remove"');
   });
 });

@@ -1,7 +1,7 @@
 import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { build, normalizePath, type Plugin } from 'vite';
+import { build, normalizePath, type InlineConfig, type Plugin } from 'vite';
 import { startServer, type AssetRoots, type Server } from './server.ts';
 import { FrameServer } from './video/frame-server.ts';
 
@@ -41,17 +41,14 @@ export interface Site {
   dispose(): Promise<void>;
 }
 
-const ENTRY_ID = 'kadra:entry';
+export const ENTRY_ID = 'kadra:entry';
 const RESOLVED_ENTRY_ID = `\0${ENTRY_ID}`;
 const ENTRY_FILE = 'entry.js';
 const MEDIA_FILE = /\.(mp4|m4v|mov|webm|mkv|mp3|m4a|aac|wav|flac|ogg|opus)$/i;
 
 /** Builds the project with Vite into a temporary folder and serves it on 127.0.0.1. */
 export async function bundle(options: BundleOptions): Promise<Site> {
-  const entry = path.resolve(options.entry);
-  // Vite would report a missing entry as an import it cannot resolve.
-  const found = await stat(entry).catch(() => undefined);
-  if (!found?.isFile()) throw new Error(`No project entry file at ${entry}`);
+  const entry = await checkEntry(options.entry);
   const dir = await mkdtemp(path.join(tmpdir(), 'kadra-site-'));
   // Starts no ffmpeg until a scene asks for a video frame.
   const videoFrames = new FrameServer({
@@ -87,22 +84,38 @@ export async function bundle(options: BundleOptions): Promise<Site> {
   return site;
 }
 
+/** The entry's absolute path, once it is known to be a file. */
+export async function checkEntry(file: string): Promise<string> {
+  const entry = path.resolve(file);
+  // Vite would report a missing entry as an import it cannot resolve.
+  const found = await stat(entry).catch(() => undefined);
+  if (!found?.isFile()) throw new Error(`No project entry file at ${entry}`);
+  return entry;
+}
+
+/** The Vite settings that the render bundle and the preview share, so both draw alike. */
+export function sceneConfig(entry: string): InlineConfig {
+  return {
+    configFile: false,
+    root: path.dirname(entry),
+    publicDir: false,
+    plugins: [entryPlugin(entry)],
+    esbuild: { jsx: 'automatic' },
+    // The render page and the scenes must share one React and one kadra, or the
+    // scenes would not see the frame the page sets.
+    resolve: { dedupe: ['react', 'react-dom', 'kadra-video'] },
+  };
+}
+
 /** Returns the CSS files the entry needs, relative to `outDir`. */
 async function buildBundle(entry: string, outDir: string): Promise<string[]> {
   let output;
   try {
     output = await build({
-      configFile: false,
-      root: path.dirname(entry),
+      ...sceneConfig(entry),
       base: './',
-      publicDir: false,
       logLevel: 'silent',
       mode: 'production',
-      plugins: [entryPlugin(entry)],
-      esbuild: { jsx: 'automatic' },
-      // The render page and the scenes must share one React and one kadra, or the
-      // scenes would not see the frame the page sets.
-      resolve: { dedupe: ['react', 'react-dom', 'kadra-video'] },
       build: {
         outDir,
         emptyOutDir: false,
@@ -156,19 +169,27 @@ function renderPageHtml(css: readonly string[]): string {
   const links = css
     .map((file) => `<link rel="stylesheet" href="./${encodeURI(file)}">`)
     .join('\n    ');
+  return renderPageShell(
+    links,
+    `<script type="module" src="./${ENTRY_FILE}" onerror="window.__kadraStartupError ??= 'Could not load ${ENTRY_FILE}'"></script>`,
+  );
+}
+
+/** The render page around the script that starts it; the preview uses it too. */
+export function renderPageShell(head: string, script: string): string {
   return `<!doctype html>
 <html>
   <head>
     <meta charset="utf-8">
     <style>html, body { margin: 0; padding: 0; overflow: hidden; background: transparent; }</style>
-    ${links}
+    ${head}
     <script>
       // A module that fails to load reports nothing to Node; keep the reason for it.
       addEventListener('error', (event) => {
         window.__kadraStartupError ??= event.error instanceof Error ? event.error.message : event.message;
       });
     </script>
-    <script type="module" src="./${ENTRY_FILE}" onerror="window.__kadraStartupError ??= 'Could not load ${ENTRY_FILE}'"></script>
+    ${script}
   </head>
   <body><div id="root"></div></body>
 </html>
