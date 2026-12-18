@@ -4,6 +4,14 @@ All notable changes to kadra are listed here. Versions 0.x are experimental: a m
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.1.3] - 2026-12-18
+
+### Security
+
+- The Chrome Headless Shell download is checked against a SHA-256 pinned for each platform, and an archive that differs is refused. Before, only HTTPS protected it.
+- ffmpeg and ffprobe open media only in the formats kadra reads: MP4, M4V, MOV, M4A, WebM, MKV, MP3, AAC, WAV, FLAC, Ogg and Opus. An HLS playlist, a concat list or another container that could lead ffmpeg on to other files is refused with an error that names the file.
+- `SECURITY.md` says how to report a vulnerability privately.
+
 ## [0.1.2] - 2026-12-18
 
 ### Fixed
@@ -40,6 +48,7 @@ The first release, published to reserve the package name.
 - `renderVideo()`: parallel tabs, H.264, ProRes 422 HQ, ProRes 4444, VP9 and PNG sequences, alpha, a sample-accurate audio mix with per-frame volume, progress, ranges and cancellation.
 - The `kadra` command: `render`, `still`, `compositions` and `browser install`.
 
+[0.1.3]: https://github.com/RemDee13/kadra/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/RemDee13/kadra/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/RemDee13/kadra/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/RemDee13/kadra/compare/v0.0.1...v0.1.0
