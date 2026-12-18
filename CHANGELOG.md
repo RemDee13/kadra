@@ -4,6 +4,18 @@ All notable changes to kadra are listed here. Versions 0.x are experimental: a m
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.2] - 2026-12-19
+
+### Added
+
+- `network: 'local'` for `launchBrowser()` and the `launch` option of the render functions, and `--network local` for `kadra render`, `still` and `compositions`: a render page reaches only the kadra server of its own site. Everything else fails, whatever the protocol: the internet, the local network, cloud metadata addresses, DNS and the other ports of `127.0.0.1`. Use it when props or media come from people you do not trust. `Browser.newPage()` takes the one origin a page may load from.
+- A top-level `types` field in `package.json`, for tools that do not read the types from `exports`.
+- Releases are published to npm from GitHub Actions as a trusted publisher, with provenance.
+
+### Fixed
+
+- In Docker, whose `/dev/shm` is 64 MB, Chrome tabs could crash on large frames. On Linux, kadra now starts Chrome with `--disable-dev-shm-usage` when `/dev/shm` is under 512 MB or missing.
+
 ## [0.2.1] - 2026-12-19
 
 ### Changed
@@ -72,6 +84,7 @@ The first release, published to reserve the package name.
 - `renderVideo()`: parallel tabs, H.264, ProRes 422 HQ, ProRes 4444, VP9 and PNG sequences, alpha, a sample-accurate audio mix with per-frame volume, progress, ranges and cancellation.
 - The `kadra` command: `render`, `still`, `compositions` and `browser install`.
 
+[0.2.2]: https://github.com/RemDee13/kadra/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/RemDee13/kadra/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/RemDee13/kadra/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/RemDee13/kadra/compare/v0.1.2...v0.1.3
