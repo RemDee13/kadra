@@ -1,6 +1,6 @@
 {
   "name": "kadra-video",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Video editing and animation in code: React scenes, headless Chrome, ffmpeg",
   "license": "Apache-2.0",
   "author": "Anton Pavlov",

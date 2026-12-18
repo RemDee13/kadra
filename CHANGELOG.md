@@ -4,6 +4,14 @@ All notable changes to kadra are listed here. Versions 0.x are experimental: a m
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-18
+
+### Security
+
+- Hidden files and folders, whose names start with a dot such as `.env`, `.git/` or `.npmrc`, are no longer served: not from asset roots, the bundle or, in the preview, the project.
+- A request whose path URL parsing would rewrite, through `.` or `..` segments (also percent-encoded), a backslash, a tab or a newline, is refused, as is such a URL in `@video?src=`. Before, such a path could lead from an asset root into the bundle.
+- A file is opened before it is checked, and only the file that was checked is read: a folder swapped for a symlink between the check and the read can no longer lead the read out of its root. ffmpeg and ffprobe read served files through that open descriptor on macOS and Linux.
+
 ## [0.1.0] - 2026-12-18
 
 ### Added
@@ -26,5 +34,6 @@ The first release, published to reserve the package name.
 - `renderVideo()`: parallel tabs, H.264, ProRes 422 HQ, ProRes 4444, VP9 and PNG sequences, alpha, a sample-accurate audio mix with per-frame volume, progress, ranges and cancellation.
 - The `kadra` command: `render`, `still`, `compositions` and `browser install`.
 
+[0.1.1]: https://github.com/RemDee13/kadra/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/RemDee13/kadra/compare/v0.0.1...v0.1.0
 [0.0.1]: https://github.com/RemDee13/kadra/releases/tag/v0.0.1
