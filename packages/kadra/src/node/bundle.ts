@@ -5,6 +5,7 @@ import { build, normalizePath, type InlineConfig, type Plugin } from 'vite';
 import type { ServedFile } from './files.ts';
 import { startServer, type AssetRoots, type Server } from './server.ts';
 import { FrameServer } from './video/frame-server.ts';
+import { withViteEnv } from './vite-env.ts';
 
 export interface BundleOptions {
   /** The file whose default export is the project's compositions. */
@@ -112,26 +113,28 @@ export function sceneConfig(entry: string): InlineConfig {
 async function buildBundle(entry: string, outDir: string): Promise<string[]> {
   let output;
   try {
-    output = await build({
-      ...sceneConfig(entry),
-      base: './',
-      logLevel: 'silent',
-      mode: 'production',
-      build: {
-        outDir,
-        emptyOutDir: false,
-        target: 'esnext',
-        modulePreload: false,
-        reportCompressedSize: false,
-        // ffmpeg reads video and audio from the server, so they must stay files; small
-        // images and fonts may still be inlined.
-        assetsInlineLimit: (file) => (MEDIA_FILE.test(file) ? false : undefined),
-        rollupOptions: {
-          input: ENTRY_ID,
-          output: { entryFileNames: ENTRY_FILE },
+    output = await withViteEnv(() =>
+      build({
+        ...sceneConfig(entry),
+        base: './',
+        logLevel: 'silent',
+        mode: 'production',
+        build: {
+          outDir,
+          emptyOutDir: false,
+          target: 'esnext',
+          modulePreload: false,
+          reportCompressedSize: false,
+          // ffmpeg reads video and audio from the server, so they must stay files; small
+          // images and fonts may still be inlined.
+          assetsInlineLimit: (file) => (MEDIA_FILE.test(file) ? false : undefined),
+          rollupOptions: {
+            input: ENTRY_ID,
+            output: { entryFileNames: ENTRY_FILE },
+          },
         },
-      },
-    });
+      }),
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`Could not bundle ${entry}: ${message}`, { cause: error });

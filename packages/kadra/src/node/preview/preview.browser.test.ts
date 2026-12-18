@@ -198,6 +198,25 @@ export default defineComposition({
     }
   });
 
+  it('leaves NODE_ENV set by Vite only while it is open', async () => {
+    const saved = process.env.NODE_ENV;
+    Reflect.deleteProperty(process.env, 'NODE_ENV');
+    let preview: Awaited<ReturnType<typeof startPreview>> | undefined;
+    try {
+      preview = await startPreview({
+        entry: path.join(examples, 'hello-world/index.tsx'),
+        port: 0,
+      });
+      expect(process.env.NODE_ENV).toBe('development');
+      await preview.close();
+      expect(process.env.NODE_ENV).toBeUndefined();
+    } finally {
+      await preview?.close();
+      if (saved === undefined) Reflect.deleteProperty(process.env, 'NODE_ENV');
+      else process.env.NODE_ENV = saved;
+    }
+  });
+
   it('serves no hidden file and no path that URL parsing would fold', async () => {
     // In a hidden folder itself: only the names below the project count.
     const dir = await mkdtemp(path.join(examples, 'fixtures/.preview-'));

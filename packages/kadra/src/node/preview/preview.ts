@@ -27,6 +27,7 @@ import {
   type AssetRoots,
 } from '../server.ts';
 import { FrameServer } from '../video/frame-server.ts';
+import { holdViteEnv } from '../vite-env.ts';
 import { previewPageHtml } from './page-html.ts';
 
 export interface PreviewOptions {
@@ -77,6 +78,8 @@ export async function startPreview(options: PreviewOptions): Promise<Preview> {
     ffprobePath: options.ffprobePath,
   });
   const http = createHttpServer();
+  // The dev server reads NODE_ENV as it serves, so it stays set until the preview closes.
+  const releaseEnv = holdViteEnv();
   let vite: ViteDevServer | undefined;
   try {
     vite = await createViteServer({
@@ -121,12 +124,15 @@ export async function startPreview(options: PreviewOptions): Promise<Preview> {
       url: `${origin}/${token}/`,
       renderUrl: `${origin}${base}`,
       close() {
-        closing ??= Promise.allSettled([dev.close(), frames.close()]).then(() => closeHttp(http));
+        closing ??= Promise.allSettled([dev.close(), frames.close()])
+          .then(() => closeHttp(http))
+          .finally(releaseEnv);
         return closing;
       },
     };
   } catch (error) {
     await Promise.allSettled([vite?.close(), frames.close(), closeHttp(http)]);
+    releaseEnv();
     throw error;
   }
 }
