@@ -26,6 +26,8 @@ const MIN_VIDEO_MEAN = 0.95;
 const update = process.env.KADRA_UPDATE_GOLDEN === '1';
 const goldenDir = path.join(import.meta.dirname, 'golden', process.platform);
 const actualDir = path.join(import.meta.dirname, '..', 'out', 'golden-actual', process.platform);
+// Set in CI, so the rendered videos can be downloaded and looked at.
+const keptVideos = process.env.KADRA_KEEP_VIDEOS === '1';
 
 interface Example {
   name: string;
@@ -57,6 +59,11 @@ const examples: Example[] = [
     frames: [10, 45, 89],
     video: { codec: 'h264', output: 'video-with-title.mp4', sound: true },
   },
+  {
+    name: 'showreel',
+    frames: [30, 52, 106, 140, 190],
+    video: { codec: 'gif', output: 'showreel.gif', sound: false },
+  },
 ];
 
 let browser: Browser;
@@ -64,12 +71,17 @@ let videos: string;
 
 beforeAll(async () => {
   browser = await launchBrowser();
-  videos = await mkdtemp(path.join(tmpdir(), 'kadra-examples-'));
+  if (keptVideos) {
+    videos = path.join(import.meta.dirname, '..', 'out', 'videos', process.platform);
+    await mkdir(videos, { recursive: true });
+  } else {
+    videos = await mkdtemp(path.join(tmpdir(), 'kadra-examples-'));
+  }
 });
 
 afterAll(async () => {
   await browser.close();
-  await rm(videos, { recursive: true, force: true });
+  if (!keptVideos) await rm(videos, { recursive: true, force: true });
 });
 
 describe.each(examples)('$name', ({ name, frames, alpha, video }) => {

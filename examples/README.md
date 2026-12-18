@@ -11,6 +11,7 @@ the same frames of the video.
 | `lower-third` | `keyframes`, nested `Sequence`s, a name plate over footage |
 | `alpha-overlay` | a transparent background, for overlays rendered with alpha |
 | `video-with-title` | `<Video>` with a volume fade, `useFonts`, a title over the clip |
+| `showreel` | `<Scenes>` with push, wipe and crossfade transitions, word-by-word captions from WebVTT, rendered to GIF |
 
 Render a frame of one, then all of it:
 

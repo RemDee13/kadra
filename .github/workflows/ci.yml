@@ -75,6 +75,7 @@ jobs:
       - run: pnpm test:browser
         env:
           KADRA_CACHE_DIR: ${{ runner.temp }}/kadra-cache
+          KADRA_KEEP_VIDEOS: '1'
       # The README's quick start in an empty folder, with kadra packed as for npm.
       - run: pnpm check:quick-start
         env:
@@ -86,6 +87,14 @@ jobs:
           name: golden-actual-${{ matrix.os }}-node${{ matrix.node }}
           path: out/golden-actual
           if-no-files-found: ignore
+      # The GIF examples, to look at and to show in the README.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: videos-${{ matrix.os }}-node${{ matrix.node }}
+          path: out/videos/**/*.gif
+          if-no-files-found: ignore
+          retention-days: 7
 
   dco:
     name: DCO sign-off
