@@ -84,7 +84,7 @@ const result = await renderVideo({
 | `site`, `composition`, `props` | As in `renderStill` |
 | `output` | The file, or for `png` the folder |
 | `codec` | See the table below. Default: `'h264'` |
-| `alpha` | Keep transparency: `prores-4444`, `vp9` and `png` only. Default: false, frames are on white |
+| `alpha` | Keep transparency: `prores-4444`, `vp9`, `gif` and `png` only. Default: false, frames are on white |
 | `crf` | H.264 and VP9 quality, lower is better and bigger. Default: 18 for H.264, 30 for VP9 |
 | `imageFormat` | How frames leave Chrome: `'png'`, lossless, or `'jpeg'`, which may be faster and loses a little detail. Default: `'png'` |
 | `jpegQuality` | 0 to 100. Default: 90 |
@@ -104,9 +104,10 @@ const result = await renderVideo({
 | `prores` | ProRes 422 HQ in `.mov` | no | PCM |
 | `prores-4444` | ProRes 4444 in `.mov` | with `alpha: true` | PCM |
 | `vp9` | `.webm` | with `alpha: true` | Opus |
+| `gif` | `.gif`, looping | with `alpha: true`, each pixel clear or opaque | none |
 | `png` | a folder of `frame-000000.png`, `frame-000001.png`, … | with `alpha: true` | `audio.wav` in the folder |
 
-Video comes out as BT.709, limited range, with the colour tags set, as players and editors expect. A video file is written under a temporary name and renamed when it is complete, so a failed or stopped render leaves no half-written file behind.
+Video comes out as BT.709, limited range, with the colour tags set, as players and editors expect. A GIF keeps the frames' RGB colours: kadra builds one palette from every frame, so colours do not flicker, and memory does not grow with the length. Browsers slow GIF frames shorter than 1/50 s, so above 50 fps a GIF keeps every second frame, or every third, as needed. A GIF is large next to a video: keep it small and short. A video file is written under a temporary name and renamed when it is complete, so a failed or stopped render leaves no half-written file behind.
 
 ### Progress and the result
 

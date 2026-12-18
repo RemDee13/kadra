@@ -23,8 +23,8 @@ Renders a composition to a video file, or to a folder of PNG frames. It prints t
 | Option | Meaning |
 | --- | --- |
 | `--props <json\|@file>` | Props merged over the composition's defaults, as JSON or from a JSON file: `--props @props.json` |
-| `--codec <codec>` | `h264`, `prores`, `prores-4444`, `vp9` or `png`. Default: `vp9` for a `.webm` output, otherwise `h264` |
-| `--alpha` | Keep transparency: `prores-4444`, `vp9` and `png` only |
+| `--codec <codec>` | `h264`, `prores`, `prores-4444`, `vp9`, `gif` or `png`. Default: `vp9` for a `.webm` output, `gif` for a `.gif` output, otherwise `h264` |
+| `--alpha` | Keep transparency: `prores-4444`, `vp9`, `gif` and `png` only |
 | `--crf <n>` | H.264 and VP9 quality, lower is better. Default: 18, or 30 for VP9 |
 | `--image-format <format>` | How frames leave Chrome: `png` (default) or `jpeg` |
 | `--jpeg-quality <n>` | 0 to 100. Default: 90 |

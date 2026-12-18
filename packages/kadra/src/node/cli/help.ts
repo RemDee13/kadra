@@ -30,9 +30,9 @@ Renders a composition to a video file, or to a folder of PNG frames.
 
 Options:
   --props <json|@file>      Props merged over the composition's defaults
-  --codec <codec>           h264, prores, prores-4444, vp9 or png
-                            (default: vp9 for .webm, otherwise h264)
-  --alpha                   Keep transparency: prores-4444, vp9 and png only
+  --codec <codec>           h264, prores, prores-4444, vp9, gif or png
+                            (default: vp9 for .webm, gif for .gif, otherwise h264)
+  --alpha                   Keep transparency: prores-4444, vp9, gif and png only
   --crf <n>                 H.264 and VP9 quality, lower is better (default: 18, VP9 30)
   --image-format <format>   How frames leave Chrome: png (default) or jpeg
   --jpeg-quality <n>        0 to 100 (default: 90)

@@ -8,6 +8,7 @@ import { availableMemory, defaultConcurrency } from './render/concurrency.ts';
 import {
   checkOutput,
   startEncoder,
+  startGifEncoder,
   startPngSequence,
   type Codec,
   type FrameSink,
@@ -38,12 +39,15 @@ export interface RenderVideoOptions extends BrowserChoice {
   props?: CompositionProps | undefined;
   /**
    * The file to write: `.mp4`, `.mov` or `.mkv` for H.264, `.mov` for ProRes, `.webm` for
-   * VP9. For a PNG sequence, the folder to write `frame-000000.png` files to.
+   * VP9, `.gif` for GIF. For a PNG sequence, the folder to write `frame-000000.png` files to.
    */
   output: string;
   /** Default: `'h264'`. */
   codec?: Codec | undefined;
-  /** Keep transparency: ProRes 4444, VP9 and PNG only. Default: false, frames are on white. */
+  /**
+   * Keep transparency: ProRes 4444, VP9, GIF and PNG only. GIF pixels are either clear or
+   * opaque. Default: false, frames are on white.
+   */
   alpha?: boolean | undefined;
   /** H.264 and VP9 quality: lower is better and bigger. Default: 18 for H.264, 30 for VP9. */
   crf?: number | undefined;
@@ -136,14 +140,13 @@ export async function renderVideo(options: RenderVideoOptions): Promise<RenderVi
         await mkdir(path.dirname(output), { recursive: true });
         temporary.push(video);
       }
+      const settings = { codec, fps: metadata.fps, alpha, imageFormat, crf: options.crf };
       sink =
         codec === 'png'
           ? await startPngSequence(output)
-          : await startEncoder(
-              internals.ffmpegPath,
-              { codec, fps: metadata.fps, alpha, imageFormat, crf: options.crf },
-              video,
-            );
+          : codec === 'gif'
+            ? await startGifEncoder(internals.ffmpegPath, settings, video)
+            : await startEncoder(internals.ffmpegPath, settings, video);
 
       const progress: RenderProgress = {
         stage: 'frames',
@@ -201,7 +204,9 @@ export async function renderVideo(options: RenderVideoOptions): Promise<RenderVi
       signal?.throwIfAborted();
 
       let hasAudio = false;
-      const clips = options.muted === true ? [] : soundClips(sounds, metadata.fps);
+      // A GIF has no sound track.
+      const clips =
+        options.muted === true || codec === 'gif' ? [] : soundClips(sounds, metadata.fps);
       if (clips.length > 0) {
         progress.stage = 'audio';
         report();

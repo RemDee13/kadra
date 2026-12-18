@@ -1,14 +1,15 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { RunningProcess } from '../process.ts';
-import { startTool } from '../video/tools.ts';
+import { runTool, startTool } from '../video/tools.ts';
 
-export type Codec = 'h264' | 'prores' | 'prores-4444' | 'vp9' | 'png';
+export type Codec = 'h264' | 'prores' | 'prores-4444' | 'vp9' | 'gif' | 'png';
 
 export interface EncoderSettings {
   codec: Codec;
   fps: number;
-  /** Keep the alpha channel; only ProRes 4444, VP9 and PNG have one. */
+  /** Keep the alpha channel; only ProRes 4444, VP9, GIF and PNG have one. */
   alpha: boolean;
   /** The format of the frames coming in. */
   imageFormat: 'png' | 'jpeg';
@@ -21,6 +22,7 @@ const CODECS: Readonly<Record<Codec, { extensions: readonly string[]; alpha: boo
   prores: { extensions: ['.mov'], alpha: false },
   'prores-4444': { extensions: ['.mov'], alpha: true },
   vp9: { extensions: ['.webm'], alpha: true },
+  gif: { extensions: ['.gif'], alpha: true },
   png: { extensions: [], alpha: true },
 };
 
@@ -49,7 +51,7 @@ export function checkOutput(
     throw new RangeError(`Unknown codec "${codec}"; kadra has ${CODEC_NAMES.join(', ')}`);
   }
   if (alpha && !spec.alpha) {
-    throw new RangeError(`${codec} has no alpha channel: use prores-4444, vp9 or png`);
+    throw new RangeError(`${codec} has no alpha channel: use prores-4444, vp9, gif or png`);
   }
   if (alpha && imageFormat === 'jpeg') {
     throw new RangeError('JPEG frames have no alpha channel: use imageFormat "png"');
@@ -122,9 +124,58 @@ export function videoCodecArgs(settings: EncoderSettings): string[] {
         ...(alpha ? ['-auto-alt-ref', '0'] : []),
         ...COLOR_TAGS,
       ];
+    case 'gif':
+      // GIF frames go to a lossless file first: the palette is built from all of them.
+      return ['-c:v', 'ffv1', '-pix_fmt', 'bgra'];
     case 'png':
       return [];
   }
+}
+
+// Browsers stretch a GIF frame shorter than 2/100 s to 1/10 s, so faster video plays slow.
+const GIF_MAX_FPS = 50;
+
+/**
+ * The two ffmpeg commands that turn the lossless `frames` file into a GIF: one builds a
+ * palette from every frame, the other maps the frames onto it. One palette for the whole
+ * GIF keeps colours from flickering between frames.
+ */
+export function gifArgs(
+  settings: Pick<EncoderSettings, 'fps' | 'alpha'>,
+  frames: string,
+  palette: string,
+  output: string,
+): { palette: string[]; gif: string[] } {
+  const { fps, alpha } = settings;
+  const step = Math.ceil(fps / GIF_MAX_FPS);
+  const rate = step > 1 ? `fps=${String(fps)}/${String(step)},` : '';
+  const quiet = ['-hide_banner', '-nostdin', '-nostats', '-loglevel', 'error', '-y'];
+  return {
+    palette: [
+      ...quiet,
+      '-i',
+      frames,
+      '-vf',
+      `${rate}palettegen=stats_mode=diff:reserve_transparent=${alpha ? '1' : '0'}`,
+      '-frames:v',
+      '1',
+      '-update',
+      '1',
+      palette,
+    ],
+    gif: [
+      ...quiet,
+      '-i',
+      frames,
+      '-i',
+      palette,
+      '-lavfi',
+      `[0:v]${rate}null[v];[v][1:v]paletteuse=dither=sierra2_4a:diff_mode=rectangle`,
+      '-loop',
+      '0',
+      output,
+    ],
+  };
 }
 
 /** The whole ffmpeg command that reads frames from stdin and writes the video. */
@@ -212,6 +263,48 @@ export async function startEncoder(
     async abort() {
       stdin.destroy();
       await child.stop(1_000);
+      await rm(output, { force: true });
+    },
+  };
+}
+
+/** Encodes the frames to a lossless file, then turns that into a GIF at `output`. */
+export async function startGifEncoder(
+  ffmpegPath: string,
+  settings: EncoderSettings,
+  output: string,
+): Promise<FrameSink> {
+  const dir = await mkdtemp(path.join(tmpdir(), 'kadra-gif-'));
+  const frames = path.join(dir, 'frames.mkv');
+  const removeDir = () => rm(dir, { recursive: true, force: true });
+  let encoder: FrameSink;
+  try {
+    encoder = await startEncoder(ffmpegPath, settings, frames);
+  } catch (error) {
+    await removeDir();
+    throw error;
+  }
+  return {
+    write: (frame, image) => encoder.write(frame, image),
+    async finish() {
+      try {
+        await encoder.finish();
+        const args = gifArgs(settings, frames, path.join(dir, 'palette.png'), output);
+        for (const pass of [args.palette, args.gif]) {
+          const { code, stderr } = await runTool(ffmpegPath, 'ffmpeg', 'ffmpegPath', pass);
+          if (code !== 0) {
+            throw new Error(
+              `ffmpeg could not write ${output} (exit code ${String(code)}): ${stderr.trim() || 'no message'}`,
+            );
+          }
+        }
+      } finally {
+        await removeDir();
+      }
+    },
+    async abort() {
+      await encoder.abort();
+      await removeDir();
       await rm(output, { force: true });
     },
   };

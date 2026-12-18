@@ -62,12 +62,13 @@ describe('parseCommand', () => {
     });
   });
 
-  it('takes VP9 for a .webm file and H.264 otherwise, unless told', () => {
+  it('takes VP9 for a .webm file, GIF for a .gif file and H.264 otherwise, unless told', () => {
     const codec = (...argv: string[]) => {
       const command = parseCommand(['render', 'a.tsx', 'c', ...argv]);
       return command.kind === 'render' ? command.codec : undefined;
     };
     expect(codec('out.webm')).toBe('vp9');
+    expect(codec('out.GIF')).toBe('gif');
     expect(codec('out.MOV')).toBe('h264');
     expect(codec('frames', '--codec', 'png')).toBe('png');
   });
@@ -119,8 +120,8 @@ describe('parseCommand', () => {
       'kadra render takes <entry> <composition> <output>, got 2 arguments',
     );
     fails(
-      ['render', 'a.tsx', 'c', 'o.mp4', '--codec', 'gif'],
-      '--codec takes h264, prores, prores-4444, vp9, png; got "gif"',
+      ['render', 'a.tsx', 'c', 'o.mp4', '--codec', 'av1'],
+      '--codec takes h264, prores, prores-4444, vp9, gif, png; got "av1"',
     );
     fails(
       ['render', 'a.tsx', 'c', 'o.mp4', '--concurrency', '0'],

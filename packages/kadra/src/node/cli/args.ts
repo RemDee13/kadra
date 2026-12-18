@@ -219,7 +219,10 @@ function integer(
 }
 
 function codec(command: string, value: string | undefined, output: string): Codec {
-  if (value === undefined) return /\.webm$/i.test(output) ? 'vp9' : 'h264';
+  if (value === undefined) {
+    if (/\.webm$/i.test(output)) return 'vp9';
+    return /\.gif$/i.test(output) ? 'gif' : 'h264';
+  }
   const found = CODEC_NAMES.find((name) => name === value);
   if (!found) {
     throw new UsageError(`--codec takes ${CODEC_NAMES.join(', ')}; got "${value}"`, command);

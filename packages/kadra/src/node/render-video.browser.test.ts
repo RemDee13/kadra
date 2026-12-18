@@ -189,10 +189,25 @@ describe('renderVideo', () => {
     }
   });
 
+  it('writes a GIF with every frame in its place, and clear pixels with alpha', async () => {
+    const output = path.join(out, 'counter.gif');
+    const result = await render({ composition: 'counter', output, codec: 'gif' });
+    expect(result.hasAudio).toBe(false);
+    expect(streams(output)[0]).toMatchObject({ codec_name: 'gif' });
+    const frames = decodeFrames(output, 128, 64);
+    expect(frames.map((rgba) => counterValue(rgba, 128))).toEqual(
+      Array.from({ length: 30 }, (_, frame) => frame),
+    );
+    const clear = path.join(out, 'alpha.gif');
+    await render({ composition: 'see-through', output: clear, codec: 'gif', alpha: true });
+    const decoded = image(decodeFrames(clear, 64, 48)[0] ?? Buffer.alloc(0), 64, 48);
+    expect(pixelAt(decoded, 48, 24)[3]).toBe(0);
+  });
+
   it('refuses outputs that cannot work before starting Chrome', async () => {
     await expect(
       render({ composition: 'counter', output: path.join(out, 'x.mp4'), alpha: true }),
-    ).rejects.toThrow('h264 has no alpha channel: use prores-4444, vp9 or png');
+    ).rejects.toThrow('h264 has no alpha channel: use prores-4444, vp9, gif or png');
     await expect(
       render({ composition: 'counter', output: path.join(out, 'x.mp4'), codec: 'prores' }),
     ).rejects.toThrow('A prores video goes in a .mov file, not "x.mp4"');
