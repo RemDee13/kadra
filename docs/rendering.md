@@ -149,6 +149,8 @@ Options for `launchBrowser`, and for `launch` in the render functions:
 
 Chrome draws WebGL in software (SwiftShader), so frames match between a laptop and a server.
 
+On Linux, kadra checks the size of `/dev/shm`, where Chrome keeps the shared memory of its tabs. Docker gives a container 64 MB there, and large frames then crash tabs; below 512 MB, kadra starts Chrome with `--disable-dev-shm-usage`, which uses the temp folder instead.
+
 ### Installing Chrome
 
 kadra renders with Chrome Headless Shell `CHROME_VERSION` (159.0.8154.107). `installBrowser(options)` downloads it unless it is already there, and returns the path of the executable. The download is checked against the SHA-256 that kadra pins for each platform, and an archive that differs is refused. `resolveBrowser(options)` finds it without downloading.

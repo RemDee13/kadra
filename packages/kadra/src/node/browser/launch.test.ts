@@ -17,6 +17,16 @@ describe('chromeArgs', () => {
     const args = chromeArgs('/tmp/profile', { sandbox: false, args: ['--lang=de'] });
     expect(args.slice(-2)).toEqual(['--no-sandbox', '--lang=de']);
   });
+
+  it('keeps shared memory out of a small /dev/shm, as in Docker', () => {
+    const MB = 1024 * 1024;
+    const flag = (sharedMemoryBytes: number | null | undefined) =>
+      chromeArgs('/tmp/profile', { sharedMemoryBytes }).includes('--disable-dev-shm-usage');
+    expect(flag(64 * MB)).toBe(true);
+    expect(flag(null)).toBe(true);
+    expect(flag(4096 * MB)).toBe(false);
+    expect(flag(undefined)).toBe(false);
+  });
 });
 
 describe('launchChrome', () => {

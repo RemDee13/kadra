@@ -1,3 +1,4 @@
+import { statfsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -32,10 +33,21 @@ const STDERR_TAIL_BYTES = 8_192;
 
 const Version = z.object({ product: z.string() });
 
+/**
+ * Docker gives a container 64 MB of /dev/shm, where Chrome keeps the shared memory of its
+ * tabs; large frames then crash them. Below this size, Chrome uses its temp folder instead.
+ */
+const MIN_SHARED_MEMORY_BYTES = 512 * 1024 * 1024;
+
+export interface ChromeArgsOptions extends Pick<LaunchBrowserOptions, 'sandbox' | 'args'> {
+  /** Size of /dev/shm on Linux; `null` when there is none. Unused on other systems. */
+  sharedMemoryBytes?: number | null | undefined;
+}
+
 /** The flags kadra starts Chrome with. */
 export function chromeArgs(
   profileDir: string,
-  { sandbox = true, args = [] }: Pick<LaunchBrowserOptions, 'sandbox' | 'args'> = {},
+  { sandbox = true, args = [], sharedMemoryBytes }: ChromeArgsOptions = {},
 ): string[] {
   return [
     '--remote-debugging-pipe',
@@ -58,9 +70,24 @@ export function chromeArgs(
     '--enable-unsafe-swiftshader',
     '--hide-scrollbars',
     '--mute-audio',
+    ...(sharedMemoryBytes === null ||
+    (sharedMemoryBytes !== undefined && sharedMemoryBytes < MIN_SHARED_MEMORY_BYTES)
+      ? ['--disable-dev-shm-usage']
+      : []),
     ...(sandbox ? [] : ['--no-sandbox']),
     ...args,
   ];
+}
+
+/** The size of /dev/shm on Linux, `null` if there is none, `undefined` on other systems. */
+export function sharedMemorySize(): number | null | undefined {
+  if (process.platform !== 'linux') return undefined;
+  try {
+    const { blocks, bsize } = statfsSync('/dev/shm');
+    return blocks * bsize;
+  } catch {
+    return null;
+  }
 }
 
 /** Starts Chrome Headless Shell with a fresh temporary profile. */
@@ -74,7 +101,8 @@ export async function launchChrome(options: LaunchBrowserOptions = {}): Promise<
   const profileDir = await mkdtemp(path.join(tmpdir(), 'kadra-chrome-'));
   let chrome: RunningProcess | undefined;
   try {
-    chrome = await startProcess(executablePath, chromeArgs(profileDir, options), {
+    const args = chromeArgs(profileDir, { ...options, sharedMemoryBytes: sharedMemorySize() });
+    chrome = await startProcess(executablePath, args, {
       stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
     });
     const stderrStream = streamAt(chrome, 2, Readable);

@@ -26,6 +26,8 @@ The message ends with what Chrome printed. The usual causes on Linux:
 
 Each tab needs memory for its page and frames. Lower `concurrency` (`--concurrency` on the command line); 1 or 2 is enough on a machine with 8 GB.
 
+In Docker, `/dev/shm` is 64 MB unless the container is started with `--shm-size`. kadra notices a `/dev/shm` under 512 MB and has Chrome keep its shared memory in the temp folder instead, so this alone no longer crashes tabs.
+
 ## ffmpeg
 
 **`ffmpeg was not found at "ffmpeg"`**
