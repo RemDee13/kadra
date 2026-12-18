@@ -44,8 +44,9 @@ export function decoderArgs(file: string, video: VideoStreamInfo, start: number)
     '-loglevel',
     'info',
     ...INPUT_FORMAT_ARGS,
-    '-ss',
-    start.toFixed(6),
+    // Some files cannot seek even to their own start (FLV without an index), and then
+    // ffmpeg gives no frames at all; from the start, there is nothing to seek.
+    ...(start > 0 ? ['-ss', start.toFixed(6)] : []),
     ...video.inputOptions,
     '-i',
     file,

@@ -19,6 +19,15 @@ describe('decoderArgs', () => {
         'format=gbrap,format=rgba',
     );
   });
+
+  it('does not seek when it decodes from the start', () => {
+    const args = decoderArgs(
+      '/clips/a.flv',
+      { color: { matrix: 'bt709', range: 'tv' }, alpha: false, frameRate: 25, inputOptions: [] },
+      0,
+    );
+    expect(args).not.toContain('-ss');
+  });
 });
 
 describe('ShowinfoParser', () => {
