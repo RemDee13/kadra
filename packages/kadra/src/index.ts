@@ -17,4 +17,14 @@ export {
 } from './timeline/composition.ts';
 export { useFrame, useTimeline, type Timeline } from './timeline/hooks.ts';
 export { Layer, type LayerProps } from './timeline/layer.tsx';
+export {
+  Scene,
+  Scenes,
+  scenesDuration,
+  useSceneTransition,
+  type SceneProps,
+  type SceneSide,
+  type SceneTransition,
+  type SceneTransitionState,
+} from './timeline/scenes.tsx';
 export { Sequence, type SequenceProps } from './timeline/sequence.tsx';
