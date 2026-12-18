@@ -1,7 +1,7 @@
 {
   "name": "kadra-video",
   "version": "0.2.0",
-  "description": "Video editing and animation in code: React scenes, headless Chrome, ffmpeg",
+  "description": "Write video as React components: headless Chrome draws every frame and ffmpeg encodes it. Scenes with transitions, captions, alpha and GIF output, rendered on your own machine.",
   "license": "Apache-2.0",
   "author": "Anton Pavlov",
   "repository": {
@@ -13,10 +13,19 @@
   "bugs": "https://github.com/RemDee13/kadra/issues",
   "keywords": [
     "video",
+    "video-rendering",
+    "programmatic-video",
+    "video-editing",
     "animation",
-    "react",
-    "ffmpeg",
     "motion-graphics",
+    "react",
+    "typescript",
+    "ffmpeg",
+    "headless-chrome",
+    "transitions",
+    "captions",
+    "subtitles",
+    "gif",
     "rendering"
   ],
   "type": "module",

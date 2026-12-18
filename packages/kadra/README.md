@@ -1,24 +1,64 @@
-# kadra
+<p align="center">
+  <img src="https://raw.githubusercontent.com/RemDee13/kadra/main/assets/readme/hero.svg" width="100%" alt="kadra: write video as React components; Chrome draws every frame, ffmpeg encodes it.">
+</p>
 
-Video editing and animation in code: scenes are React components, headless Chrome draws every frame, and ffmpeg writes the video.
+<p align="center">
+  <img src="https://raw.githubusercontent.com/RemDee13/kadra/main/assets/readme/showreel.gif" width="100%" alt="A GIF rendered by kadra: four title cards push, wipe and crossfade into each other, while a caption lights up word by word.">
+</p>
 
-![A GIF rendered by kadra: four title cards push, wipe and crossfade into each other, while a caption lights up word by word.](https://raw.githubusercontent.com/RemDee13/kadra/main/assets/readme/showreel.gif)
+Write video as React components. kadra opens your scenes in headless Chrome, captures every frame once it is ready, and hands the frames to ffmpeg. It runs on your machine, with no accounts, license keys or cloud services. The GIF above is one of its examples, rendered in CI.
 
-Scenes cut, crossfade, slide, push and wipe into each other; captions from SRT or WebVTT follow the speech word by word; output goes to H.264, ProRes, VP9 with alpha, GIF or PNG frames.
+- **Scenes and transitions:** cut, crossfade, slide, push, wipe or your own, kept as plain data.
+- **Captions** from SRT or WebVTT, word by word.
+- **Media:** images, web fonts, `<Video>` decoded by ffmpeg from MP4, MOV, WebM, MKV, AVI, MPEG-TS, MXF, FLV and more, and `<Audio>` mixed sample by sample.
+- **Output:** H.264, ProRes 422 and 4444, VP9 with alpha, GIF, PNG stills and sequences.
+- **Preview** in your browser, frame by frame, with hot reload.
 
-> **Version 0.2 is experimental.** The API may change between minor versions; the [changelog](https://github.com/RemDee13/kadra/blob/main/CHANGELOG.md) says how.
+## Quick start
 
 ```bash
 npm install kadra-video react react-dom
-npx kadra browser install
-npx kadra preview scenes.tsx
+npx kadra browser install   # Chrome Headless Shell, once per machine
+```
+
+```tsx
+// scenes.tsx
+import { defineComposition, interpolate, Layer, useFrame } from 'kadra-video';
+
+function Title({ text }: { text: string }) {
+  const frame = useFrame();
+  const opacity = interpolate(frame, [0, 15], [0, 1], { easing: 'ease-out' });
+  return (
+    <Layer style={{ display: 'grid', placeItems: 'center', background: '#14213d' }}>
+      <h1 style={{ opacity, color: '#f4f1de', fontSize: 120, fontFamily: 'sans-serif' }}>{text}</h1>
+    </Layer>
+  );
+}
+
+export default [
+  defineComposition({
+    id: 'intro',
+    component: Title,
+    defaultProps: { text: 'Hello' },
+    metadata: { width: 1920, height: 1080, fps: 30, durationInFrames: 90 },
+  }),
+];
+```
+
+```bash
+npx kadra preview scenes.tsx                  # look at it in the browser
 npx kadra render scenes.tsx intro out/intro.mp4
 ```
 
 kadra needs Node.js 22.18 or newer, ffmpeg on your `PATH`, and macOS or Linux.
 
+> **Version 0.2 is experimental.** The API may change between minor versions; the [changelog](https://github.com/RemDee13/kadra/blob/main/CHANGELOG.md) says how.
+
+## Learn more
+
 - [Getting started](https://github.com/RemDee13/kadra/blob/main/docs/getting-started.md): a first scene, the preview and a render.
 - [Documentation](https://github.com/RemDee13/kadra/blob/main/docs/README.md): compositions, animation, transitions, captions, media, rendering from Node, the `kadra` command and troubleshooting.
-- [README on GitHub](https://github.com/RemDee13/kadra#readme): what kadra is for and how it works.
+- [Examples](https://github.com/RemDee13/kadra/tree/main/examples): a lower third, video with a title, an overlay with alpha, the showreel.
+- [kadra on GitHub](https://github.com/RemDee13/kadra#readme): how it works and why.
 
 Apache-2.0. Copyright 2026 Anton Pavlov (RemDee13).
