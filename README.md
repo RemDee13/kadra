@@ -4,6 +4,10 @@
 
 <p align="center">
   <a href="https://www.npmjs.com/package/kadra-video"><img src="https://img.shields.io/npm/v/kadra-video?label=npm&color=e07a5f" alt="kadra-video on npm"></a>
+  <a href="https://www.npmjs.com/package/kadra-video"><img src="https://img.shields.io/npm/dt/kadra-video?label=downloads&color=e07a5f" alt="Downloads from npm"></a>
+  <a href="https://www.npmjs.com/package/kadra-video?activeTab=code"><img src="https://img.shields.io/npm/unpacked-size/kadra-video?label=size&color=e07a5f" alt="Unpacked size on npm"></a>
+  <a href="https://github.com/RemDee13/kadra/stargazers"><img src="https://img.shields.io/github/stars/RemDee13/kadra?style=flat&label=stars&logo=github&logoColor=white&color=81b29a" alt="GitHub stars"></a>
+  <a href="https://github.com/RemDee13/kadra/commits/main"><img src="https://img.shields.io/github/last-commit/RemDee13/kadra?color=81b29a" alt="Last commit"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-81b29a" alt="License: Apache-2.0"></a>
   <a href="#requirements"><img src="https://img.shields.io/badge/node-%E2%89%A5%2022.18-14213d" alt="Node.js 22.18 or newer"></a>
 </p>
