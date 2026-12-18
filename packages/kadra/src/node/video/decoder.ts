@@ -1,7 +1,7 @@
 import type { Readable } from 'node:stream';
 import { createInterface } from 'node:readline';
 import type { RunningProcess } from '../process.ts';
-import { inputPath, startTool, withInput, type MediaInput } from './tools.ts';
+import { INPUT_FORMAT_ARGS, inputPath, startTool, withInput, type MediaInput } from './tools.ts';
 import type { VideoStreamInfo } from './probe.ts';
 
 export interface DecodedFrame {
@@ -43,6 +43,7 @@ export function decoderArgs(file: string, video: VideoStreamInfo, start: number)
     '-nostats',
     '-loglevel',
     'info',
+    ...INPUT_FORMAT_ARGS,
     '-ss',
     start.toFixed(6),
     ...video.inputOptions,

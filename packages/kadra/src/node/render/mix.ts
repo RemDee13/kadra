@@ -1,7 +1,13 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { MediaInfo } from '../video/probe.ts';
-import { inputPath, runTool, withInput, type MediaInput } from '../video/tools.ts';
+import {
+  INPUT_FORMAT_ARGS,
+  inputPath,
+  runTool,
+  withInput,
+  type MediaInput,
+} from '../video/tools.ts';
 import { clipGains, frameSample, tempoFilters, type SoundClip } from './sound-clips.ts';
 
 export const SAMPLE_RATE = 48_000;
@@ -41,6 +47,7 @@ export function clipDecodeArgs(
     '-nostats',
     '-loglevel',
     'error',
+    ...INPUT_FORMAT_ARGS,
     '-i',
     file,
     '-map',

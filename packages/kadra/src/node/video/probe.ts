@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { inputPath, runTool, withInput, type MediaInput } from './tools.ts';
+import {
+  INPUT_FORMAT_ARGS,
+  inputPath,
+  isRefusedFormat,
+  READ_FORMATS,
+  runTool,
+  withInput,
+  type MediaInput,
+} from './tools.ts';
 
 export interface SourceColor {
   /** `in_color_matrix` of ffmpeg's scale filter. */
@@ -107,10 +115,22 @@ export async function probeMedia(file: MediaInput, ffprobePath: string): Promise
       ffprobePath,
       'ffprobe',
       'ffprobePath',
-      ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', name],
+      [
+        '-v',
+        'error',
+        ...INPUT_FORMAT_ARGS,
+        '-print_format',
+        'json',
+        '-show_streams',
+        '-show_format',
+        name,
+      ],
       fd,
     ),
   );
+  if (result.code !== 0 && isRefusedFormat(result.stderr)) {
+    throw new Error(`${inputPath(file)} is not in a format kadra reads: ${READ_FORMATS}`);
+  }
   if (result.code !== 0) {
     throw new Error(
       `ffprobe could not read ${inputPath(file)}: ${result.stderr.trim() || 'no output'}`,

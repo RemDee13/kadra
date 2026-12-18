@@ -65,7 +65,7 @@ System fonts differ between machines. For frames that look the same on a laptop 
 
 ## Video
 
-`<Video>` draws the frames of a video file on a canvas, at the video's own size. Size it with CSS:
+`<Video>` draws the frames of a video file on a canvas, at the video's own size. kadra reads video and sound in MP4, M4V, MOV, M4A, WebM, MKV, MP3, AAC, WAV, FLAC, Ogg and Opus files. ffmpeg opens no other container, such as an HLS playlist or a concat list, since those can lead it on to other files. Size the video with CSS:
 
 ```tsx
 import { Video } from 'kadra-video';

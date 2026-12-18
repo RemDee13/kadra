@@ -150,6 +150,21 @@ it('decodes no file that a folder swapped for a link leads to', async () => {
   }
 });
 
+it('opens no playlist or list that could lead ffmpeg on to other files', async () => {
+  // Both would play without the format list: the segment sits beside them.
+  makeClip(path.join(dir, 'segment.ts'), 'testsrc2=size=64x64:rate=10:duration=1');
+  const playlist = path.join(dir, 'playlist.m3u8');
+  await writeFile(
+    playlist,
+    '#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\nsegment.ts\n#EXT-X-ENDLIST\n',
+  );
+  const list = path.join(dir, 'list.ffconcat');
+  await writeFile(list, 'ffconcat version 1.0\nfile segment.ts\n');
+  for (const file of [playlist, list]) {
+    await expect(server.frame(file, 0.5)).rejects.toThrow(`${file} is not in a format kadra reads`);
+  }
+});
+
 it('names the file it cannot read, and a missing ffmpeg', async () => {
   const broken = path.join(dir, 'broken.mp4');
   await writeFile(broken, 'not a video');
