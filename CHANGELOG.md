@@ -4,6 +4,12 @@ All notable changes to kadra are listed here. Versions 0.x are experimental: a m
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-19
+
+### Changed
+
+- A new README on GitHub and npm, and a package description and keywords that say what kadra does. No code changed.
+
 ## [0.2.0] - 2026-12-19
 
 ### Added
@@ -66,6 +72,7 @@ The first release, published to reserve the package name.
 - `renderVideo()`: parallel tabs, H.264, ProRes 422 HQ, ProRes 4444, VP9 and PNG sequences, alpha, a sample-accurate audio mix with per-frame volume, progress, ranges and cancellation.
 - The `kadra` command: `render`, `still`, `compositions` and `browser install`.
 
+[0.2.1]: https://github.com/RemDee13/kadra/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/RemDee13/kadra/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/RemDee13/kadra/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/RemDee13/kadra/compare/v0.1.1...v0.1.2
