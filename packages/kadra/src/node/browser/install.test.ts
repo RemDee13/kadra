@@ -1,9 +1,11 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { BrowserPlatform } from '@puppeteer/browsers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   browserCacheDir,
+  CHROME_ARCHIVE_SHA256,
   CHROME_VERSION,
   resolveBrowser,
   type CacheEnvironment,
@@ -78,5 +80,13 @@ describe('resolveBrowser', () => {
     expect(() => resolveBrowser({ executablePath: path.join(emptyCache, 'chrome') })).toThrow(
       `Chrome not found at ${path.join(emptyCache, 'chrome')}`,
     );
+  });
+});
+
+describe('CHROME_ARCHIVE_SHA256', () => {
+  it('pins a SHA-256 for every platform Chrome is downloaded for', () => {
+    for (const platform of Object.values(BrowserPlatform)) {
+      expect(CHROME_ARCHIVE_SHA256[platform], platform).toMatch(/^[0-9a-f]{64}$/);
+    }
   });
 });

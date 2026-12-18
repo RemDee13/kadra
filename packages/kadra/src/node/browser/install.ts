@@ -1,9 +1,9 @@
 import {
   Browser as BrowserName,
+  BrowserPlatform,
   computeExecutablePath,
   detectBrowserPlatform,
   install,
-  type BrowserPlatform,
 } from '@puppeteer/browsers';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -14,6 +14,20 @@ import path from 'node:path';
  * on every machine until the version is raised on purpose.
  */
 export const CHROME_VERSION = '159.0.8154.107';
+
+/**
+ * SHA-256 of the {@link CHROME_VERSION} archive for each platform. A download that differs
+ * is refused, so a changed archive cannot pass for the build kadra was tested with. Raise
+ * these together with the version.
+ */
+export const CHROME_ARCHIVE_SHA256: Readonly<Record<BrowserPlatform, string>> = {
+  [BrowserPlatform.LINUX]: '1d9dc38e80e56bf5e2924cb884b0a28323657c10def0a600649c95b48a245fad',
+  [BrowserPlatform.LINUX_ARM]: 'd7ed30fd4414c0d0dbd05f2b250f741a3cf78905e1785ad7bfac1b1b59c689a7',
+  [BrowserPlatform.MAC]: 'f5e2e42b5e6fcf59c18423fbfee617595a105833b563230ba89490f9029c72f4',
+  [BrowserPlatform.MAC_ARM]: '9a9c2cff56c9ffc05461394b616f8783e4fa78fafc8b25a719f73230589dcc89',
+  [BrowserPlatform.WIN32]: '6f71610c696be6049b85397175de30ad5850a8f361d79db86a3b6366133913b9',
+  [BrowserPlatform.WIN64]: 'e0bdeaf6b4a999e5b88e5ca095a3a9f1d936d67def0af2175559b8b3144b0604',
+};
 
 /** `machine`: one copy for all projects of the user; `project`: inside the project. */
 export type BrowserLocation = 'machine' | 'project';
@@ -85,11 +99,13 @@ export function browserCacheDir(
  */
 export async function installBrowser(options: InstallBrowserOptions = {}): Promise<string> {
   const cacheDir = browserCacheDir(options);
+  const platform = currentPlatform();
   const installed = await install({
     browser: BrowserName.CHROMEHEADLESSSHELL,
     buildId: CHROME_VERSION,
-    platform: currentPlatform(),
+    platform,
     cacheDir,
+    expectedHash: CHROME_ARCHIVE_SHA256[platform],
     retry: 3,
     ...(options.onProgress ? { downloadProgressCallback: options.onProgress } : {}),
   });

@@ -150,7 +150,7 @@ Chrome draws WebGL in software (SwiftShader), so frames match between a laptop a
 
 ### Installing Chrome
 
-kadra renders with Chrome Headless Shell `CHROME_VERSION` (159.0.8154.107). `installBrowser(options)` downloads it unless it is already there, and returns the path of the executable. `resolveBrowser(options)` finds it without downloading.
+kadra renders with Chrome Headless Shell `CHROME_VERSION` (159.0.8154.107). `installBrowser(options)` downloads it unless it is already there, and returns the path of the executable. The download is checked against the SHA-256 that kadra pins for each platform, and an archive that differs is refused. `resolveBrowser(options)` finds it without downloading.
 
 Chrome is looked for in the project's `node_modules/.cache/kadra`, then in the user cache: `~/Library/Caches/kadra` on macOS, `$XDG_CACHE_HOME/kadra` or `~/.cache/kadra` on Linux. `KADRA_CACHE_DIR` replaces both. `browserCacheDir(options)` gives the folder for a set of options.
 
