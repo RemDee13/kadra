@@ -1,7 +1,8 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { resolveFileInRoot } from '../files.ts';
 import { makeClip, referenceFrames } from '../testing/ffmpeg.ts';
 import { FrameServer } from './frame-server.ts';
 
@@ -116,6 +117,37 @@ it('holds the last frame after the end of the source', async () => {
   const after = await server.frame(hd(), 10);
   expect(after.time).toBe(last.time);
   expect(after.data.equals(last.data)).toBe(true);
+});
+
+it('reads a served file through the descriptor it checked', async () => {
+  const served = await resolveFileInRoot(dir, ['hd709.mp4']);
+  if (!served) throw new Error('hd709.mp4 is not served');
+  const fresh = new FrameServer();
+  try {
+    const frame = await fresh.frame(served, 1.5);
+    expect(frame.data.equals((await server.frame(hd(), 1.5)).data)).toBe(true);
+  } finally {
+    await fresh.close();
+  }
+});
+
+it('decodes no file that a folder swapped for a link leads to', async () => {
+  await mkdir(path.join(dir, 'clips'));
+  await mkdir(path.join(dir, 'outside'));
+  await copyFile(sd(), path.join(dir, 'clips', 'clip.mp4'));
+  await copyFile(hd(), path.join(dir, 'outside', 'clip.mp4'));
+  const served = await resolveFileInRoot(dir, ['clips', 'clip.mp4']);
+  if (!served) throw new Error('clips/clip.mp4 is not served');
+  await rename(path.join(dir, 'clips'), path.join(dir, 'clips-moved'));
+  await symlink(path.join(dir, 'outside'), path.join(dir, 'clips'));
+  const fresh = new FrameServer();
+  try {
+    await expect(fresh.frame(served, 0.5)).rejects.toThrow(
+      `${served.path} is no longer a file kadra serves`,
+    );
+  } finally {
+    await fresh.close();
+  }
 });
 
 it('names the file it cannot read, and a missing ffmpeg', async () => {

@@ -6,7 +6,7 @@
 npx kadra preview scenes.tsx
 ```
 
-It prints an address like `http://127.0.0.1:4100/3f9c…/`. The random part of the address is an access token: the preview answers only on `127.0.0.1` and only to that address, so other sites and other people on the network cannot read your files through it. Ctrl+C stops it.
+It prints an address like `http://127.0.0.1:4100/3f9c…/`. The random part of the address is an access token: the preview answers only on `127.0.0.1` and only to that address, so other sites and other people on the network cannot read your files through it. Hidden files and folders of the project, such as `.npmrc`, are not served either. Ctrl+C stops it.
 
 ## What it shows
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { realpath, stat } from 'node:fs/promises';
+import { realpath } from 'node:fs/promises';
 import {
   createServer as createHttpServer,
   type IncomingMessage,
@@ -15,11 +15,12 @@ import {
   type ViteDevServer,
 } from 'vite';
 import { checkEntry, ENTRY_ID, renderPageShell, sceneConfig } from '../bundle.ts';
-import { resolveFileInRoot } from '../files.ts';
+import { fileAt, isInside, resolveFileInRoot, type ServedFile } from '../files.ts';
 import {
   ASSETS_SEGMENT,
   checkAssetRoots,
   decodeSegments,
+  hasPlainPath,
   sendFile,
   sendVideoFrame,
   VIDEO_SEGMENT,
@@ -145,7 +146,7 @@ async function handle(
   response: ServerResponse,
 ): Promise<void> {
   const url = new URL(request.url ?? '/', context.origin);
-  const segments = decodeSegments(url.pathname);
+  const segments = hasPlainPath(request.url ?? '/') ? decodeSegments(url.pathname) : undefined;
   if (segments?.[0] !== context.token) {
     response.writeHead(404).end();
     return;
@@ -169,9 +170,8 @@ async function handle(
       UI_FILE.test(first) && second === undefined && isRead
         ? await resolveFileInRoot(UI_DIR, [first])
         : undefined;
-    if (!file) return void response.writeHead(404).end();
     response.setHeader('Cache-Control', 'no-store');
-    sendFile(request, response, file);
+    await sendFile(request, response, file);
     return;
   }
   if (isRead && (second === undefined || (second === 'index.html' && more.length === 0))) {
@@ -197,12 +197,11 @@ async function handle(
     return;
   }
   if (isRead && second === ASSETS_SEGMENT) {
-    const file = await resolveAsset(context.roots, more);
-    if (!file) return void response.writeHead(404).end();
     response.setHeader('Cache-Control', 'no-store');
-    sendFile(request, response, file);
+    await sendFile(request, response, await resolveAsset(context.roots, more));
     return;
   }
+  if (namesHiddenFile(context, segments.slice(2))) return void response.writeHead(404).end();
   context.vite.middlewares(request, response, (error?: unknown) => {
     if (!response.headersSent) {
       response.writeHead(error === undefined ? 404 : 500, {
@@ -249,7 +248,7 @@ function resolveAsset(roots: AssetRoots, rest: readonly string[]) {
 async function resolveDevUrl(
   context: Context,
   src: string,
-): Promise<{ path: string } | 'foreign' | undefined> {
+): Promise<ServedFile | 'foreign' | undefined> {
   let source: URL;
   try {
     source = new URL(src);
@@ -258,23 +257,41 @@ async function resolveDevUrl(
   }
   const segments = source.origin === context.origin ? decodeSegments(source.pathname) : undefined;
   if (segments?.[0] !== context.token || segments[1] !== RENDER_SEGMENT) return 'foreign';
+  if (!hasPlainPath(src)) return undefined;
   const rest = segments.slice(2);
   if (rest[0] === ASSETS_SEGMENT) return resolveAsset(context.roots, rest.slice(1));
   if (rest.length === 0 || rest.some((s) => s === '' || s === '.' || s === '..')) {
     return undefined;
   }
-  let file: string;
-  if (rest[0] === '@fs') {
-    const joined = rest.slice(1).join('/');
-    file = path.isAbsolute(joined) ? joined : `/${joined}`;
-  } else {
-    file = path.join(context.vite.config.root, ...rest);
-  }
-  const real = await realpath(file).catch(() => undefined);
+  if (namesHiddenFile(context, rest)) return undefined;
+  const real = await realpath(devFilePath(context, rest)).catch(() => undefined);
   if (real === undefined) return undefined;
   if (!isFileLoadingAllowed(context.vite.config, normalizePath(real))) return 'foreign';
-  const info = await stat(real);
-  return info.isFile() ? { path: real } : undefined;
+  return fileAt(real);
+}
+
+/** The file Vite reads for a path below the render page. */
+function devFilePath(context: Context, rest: readonly string[]): string {
+  if (rest[0] !== '@fs') return path.join(context.vite.config.root, ...rest);
+  const joined = rest.slice(1).join('/');
+  return path.isAbsolute(joined) ? joined : `/${joined}`;
+}
+
+/**
+ * Whether a path below the render page names a hidden file or folder of the project or
+ * its workspace, such as `.npmrc`, which Vite would serve. Only the part below the
+ * nearest such folder counts, so a project may sit in a hidden folder; `.vite` and
+ * `.pnpm` right in `node_modules` hold the dependencies, so they stay served.
+ */
+function namesHiddenFile(context: Context, rest: readonly string[]): boolean {
+  const file = devFilePath(context, rest);
+  const { root, server } = context.vite.config;
+  const nearest = [root, ...server.fs.allow]
+    .filter((dir) => isInside(dir, file))
+    .sort((a, b) => b.length - a.length)[0];
+  if (nearest === undefined) return false;
+  const parts = path.relative(nearest, file).split(path.sep);
+  return parts.some((part, i) => part.startsWith('.') && parts[i - 1] !== 'node_modules');
 }
 
 async function listen(http: HttpServer, port: number | undefined): Promise<number> {

@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { MediaInfo } from '../video/probe.ts';
-import { runTool } from '../video/tools.ts';
+import { inputPath, runTool, withInput, type MediaInput } from '../video/tools.ts';
 import { clipGains, frameSample, tempoFilters, type SoundClip } from './sound-clips.ts';
 
 export const SAMPLE_RATE = 48_000;
@@ -13,8 +13,8 @@ export interface MixOptions {
   /** Frames in the render. */
   frameCount: number;
   /** The file behind a URL the site serves. */
-  resolveUrl(url: string): Promise<string | undefined>;
-  probe(file: string): Promise<MediaInfo>;
+  resolveUrl(url: string): Promise<MediaInput | undefined>;
+  probe(file: MediaInput): Promise<MediaInfo>;
   signal?: AbortSignal | undefined;
 }
 
@@ -77,23 +77,26 @@ export async function mixClips(
         `Sound ${clip.src} is not served by kadra: use assetUrl() or import the file`,
       );
     }
-    let probed = info.get(file);
+    let probed = info.get(inputPath(file));
     if (!probed) {
       probed = options.probe(file);
-      info.set(file, probed);
+      info.set(inputPath(file), probed);
     }
     const { hasAudio, audioChannels } = await probed;
     // A video without a sound track plays nothing, like a muted one.
     if (!hasAudio) continue;
-    const { code, stdout, stderr } = await runTool(
-      options.ffmpegPath,
-      'ffmpeg',
-      'ffmpegPath',
-      clipDecodeArgs(file, clip, fps, audioChannels),
+    const { code, stdout, stderr } = await withInput(file, (name, fd) =>
+      runTool(
+        options.ffmpegPath,
+        'ffmpeg',
+        'ffmpegPath',
+        clipDecodeArgs(name, clip, fps, audioChannels),
+        fd,
+      ),
     );
     if (code !== 0) {
       throw new Error(
-        `ffmpeg could not decode the sound of ${file}: ${stderr.trim() || `exit code ${String(code)}`}`,
+        `ffmpeg could not decode the sound of ${inputPath(file)}: ${stderr.trim() || `exit code ${String(code)}`}`,
       );
     }
     const samples = floats(stdout);

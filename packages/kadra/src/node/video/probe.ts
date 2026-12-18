@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { runTool } from './tools.ts';
+import { inputPath, runTool, withInput, type MediaInput } from './tools.ts';
 
 export interface SourceColor {
   /** `in_color_matrix` of ffmpeg's scale filter. */
@@ -101,18 +101,20 @@ export function parseProbe(json: unknown): MediaInfo {
   };
 }
 
-export async function probeMedia(file: string, ffprobePath: string): Promise<MediaInfo> {
-  const result = await runTool(ffprobePath, 'ffprobe', 'ffprobePath', [
-    '-v',
-    'error',
-    '-print_format',
-    'json',
-    '-show_streams',
-    '-show_format',
-    file,
-  ]);
+export async function probeMedia(file: MediaInput, ffprobePath: string): Promise<MediaInfo> {
+  const result = await withInput(file, (name, fd) =>
+    runTool(
+      ffprobePath,
+      'ffprobe',
+      'ffprobePath',
+      ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', name],
+      fd,
+    ),
+  );
   if (result.code !== 0) {
-    throw new Error(`ffprobe could not read ${file}: ${result.stderr.trim() || 'no output'}`);
+    throw new Error(
+      `ffprobe could not read ${inputPath(file)}: ${result.stderr.trim() || 'no output'}`,
+    );
   }
   return parseProbe(JSON.parse(result.stdout.toString('utf8')));
 }

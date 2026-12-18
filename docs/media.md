@@ -27,7 +27,7 @@ import { assetUrl, Video } from 'kadra-video';
 <Video src={assetUrl('footage', 'day 1/clip.mp4')} />;
 ```
 
-On the command line the same is `--asset-root footage=/data/footage`. A root name has only letters, digits, `-` and `_`. The path is relative to the root, with `/` between folders, and cannot leave the root, not even through a symlink.
+On the command line the same is `--asset-root footage=/data/footage`. A root name has only letters, digits, `-` and `_`. The path is relative to the root, with `/` between folders, and cannot leave the root, not even through a symlink. Hidden files and folders, those whose names start with a dot such as `.env` or `.git`, are not served.
 
 Images and fonts may also come from any URL Chrome can open. Video and sound must be served by kadra, through an import or an asset root, because ffmpeg reads them from disk.
 

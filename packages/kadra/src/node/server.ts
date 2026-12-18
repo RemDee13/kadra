@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { createReadStream } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
-import { resolveFileInRoot } from './files.ts';
+import { pipeline } from 'node:stream';
+import { resolveFileInRoot, type ServedFile } from './files.ts';
 import type { DecodedFrame } from './video/decoder.ts';
+import type { MediaInput } from './video/tools.ts';
 
 // Serves the bundle and the asset roots to Chrome. Bound to 127.0.0.1 on a random port,
 // and every URL carries a random token, so no other page or machine can read the files.
@@ -18,7 +19,7 @@ export const VIDEO_SEGMENT = '@video';
 
 /** Decodes video frames for the `@video` route. */
 export interface VideoFrames {
-  frame(file: string, before: number): Promise<DecodedFrame>;
+  frame(file: MediaInput, before: number): Promise<DecodedFrame>;
 }
 
 const ROOT_NAME = /^[A-Za-z0-9_-]+$/;
@@ -68,7 +69,7 @@ export interface Server {
   /** `http://127.0.0.1:<port>/<token>/`, which serves `index.html`. */
   readonly url: string;
   /** The file behind a URL this server serves; `undefined` for any other URL. */
-  resolveUrl(url: string): Promise<string | undefined>;
+  resolveUrl(url: string): Promise<ServedFile | undefined>;
   close(): Promise<void>;
 }
 
@@ -129,7 +130,7 @@ export async function startServer(options: ServerOptions): Promise<Server> {
   origin = `http://127.0.0.1:${String(address.port)}`;
   const resolveUrl = async (url: string) => {
     const file = await resolveOwnUrl(options.siteDir, roots, origin, token, url);
-    return file === 'foreign' ? undefined : file?.path;
+    return file === 'foreign' ? undefined : file;
   };
   return {
     url: `${origin}/${token}/`,
@@ -159,7 +160,7 @@ async function handle(
     return;
   }
   const url = new URL(request.url ?? '/', origin);
-  const segments = decodeSegments(url.pathname);
+  const segments = hasPlainPath(request.url ?? '/') ? decodeSegments(url.pathname) : undefined;
   if (segments?.[0] !== token) {
     response.writeHead(404).end();
     return;
@@ -171,44 +172,45 @@ async function handle(
     return;
   }
   const file = await resolveServedFile(options.siteDir, roots, segments.slice(1));
-  if (!file) {
+  await sendFile(request, response, file);
+}
+
+/** Sends a file, or the byte range the request asks for; 404 without one. */
+export async function sendFile(
+  request: IncomingMessage,
+  response: ServerResponse,
+  file: ServedFile | undefined,
+): Promise<void> {
+  const opened = await file?.open();
+  if (!file || !opened) {
     response.writeHead(404).end();
     return;
   }
-  sendFile(request, response, file);
-}
-
-/** Sends a file, or the byte range the request asks for. */
-export function sendFile(
-  request: IncomingMessage,
-  response: ServerResponse,
-  file: { path: string; size: number },
-): void {
+  const { handle, size } = opened;
   const headers = {
     'Accept-Ranges': 'bytes',
     'Content-Type':
       CONTENT_TYPES[path.extname(file.path).toLowerCase()] ?? 'application/octet-stream',
   };
-  const range = parseRange(request.headers.range, file.size);
+  const range = parseRange(request.headers.range, size);
   if (range === 'unsatisfiable') {
-    response.writeHead(416, { ...headers, 'Content-Range': `bytes */${String(file.size)}` }).end();
+    await handle.close();
+    response.writeHead(416, { ...headers, 'Content-Range': `bytes */${String(size)}` }).end();
     return;
   }
-  const { start, end } = range ?? { start: 0, end: file.size - 1 };
+  const { start, end } = range ?? { start: 0, end: size - 1 };
   response.writeHead(range ? 206 : 200, {
     ...headers,
     'Content-Length': String(Math.max(0, end - start + 1)),
-    ...(range
-      ? { 'Content-Range': `bytes ${String(start)}-${String(end)}/${String(file.size)}` }
-      : {}),
+    ...(range ? { 'Content-Range': `bytes ${String(start)}-${String(end)}/${String(size)}` } : {}),
   });
-  if (request.method === 'HEAD' || file.size === 0) {
+  if (request.method === 'HEAD' || size === 0) {
+    await handle.close();
     response.end();
     return;
   }
-  const stream = createReadStream(file.path, { start, end });
-  stream.on('error', () => response.destroy());
-  stream.pipe(response);
+  // Reads the file that was opened and checked, not whatever its path leads to by now.
+  pipeline(handle.createReadStream({ start, end }), response, () => undefined);
 }
 
 /** The file behind a path below the token: a bundle file or one in an asset root. */
@@ -216,7 +218,7 @@ export async function resolveServedFile(
   siteDir: string,
   roots: AssetRoots,
   rest: readonly string[],
-): Promise<{ path: string; size: number } | undefined> {
+): Promise<ServedFile | undefined> {
   if (rest[0] === ASSETS_SEGMENT) {
     const [, rootName = '', ...relative] = rest;
     const rootDir = Object.hasOwn(roots, rootName) ? roots[rootName] : undefined;
@@ -232,7 +234,7 @@ async function resolveOwnUrl(
   origin: string,
   token: string,
   src: string,
-): Promise<{ path: string; size: number } | 'foreign' | undefined> {
+): Promise<ServedFile | 'foreign' | undefined> {
   let source: URL;
   try {
     source = new URL(src);
@@ -241,6 +243,7 @@ async function resolveOwnUrl(
   }
   const segments = source.origin === origin ? decodeSegments(source.pathname) : undefined;
   if (segments?.[0] !== token) return 'foreign';
+  if (!hasPlainPath(src)) return undefined;
   return resolveServedFile(siteDir, roots, segments.slice(1));
 }
 
@@ -252,7 +255,7 @@ export async function sendVideoFrame(
   url: URL,
   frames: VideoFrames,
   response: ServerResponse,
-  resolve: (src: string) => Promise<{ path: string } | 'foreign' | undefined>,
+  resolve: (src: string) => Promise<ServedFile | 'foreign' | undefined>,
 ): Promise<void> {
   const fail = (status: number, message: string) => {
     response.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' }).end(message);
@@ -272,7 +275,7 @@ export async function sendVideoFrame(
   }
   let frame;
   try {
-    frame = await frames.frame(file.path, before);
+    frame = await frames.frame(file, before);
   } catch (error) {
     fail(500, error instanceof Error ? error.message : String(error));
     return;
@@ -285,6 +288,17 @@ export async function sendVideoFrame(
     'X-Kadra-Time': String(frame.time),
   });
   response.end(frame.data);
+}
+
+/**
+ * Whether URL parsing keeps the path of a raw URL as written. It drops `.` and `..`
+ * segments, percent-encoded ones too, reads `\` as `/` and removes tabs and newlines, so
+ * such a URL could name a file other than the one its path shows. Browsers never send one.
+ */
+export function hasPlainPath(url: string): boolean {
+  const end = url.search(/[?#]/);
+  const raw = end === -1 ? url : url.slice(0, end);
+  return !/[\\\t\n\r]/.test(raw) && raw.split('/').every((s) => !/^(?:\.|%2e){1,2}$/i.test(s));
 }
 
 export function decodeSegments(pathname: string): string[] | undefined {

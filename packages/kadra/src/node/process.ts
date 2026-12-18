@@ -97,9 +97,17 @@ export interface Finished extends ExitStatus {
   readonly stderr: string;
 }
 
-/** Runs `command` to the end and collects its output. */
-export async function runProcess(command: string, args: readonly string[]): Promise<Finished> {
-  const child = await startProcess(command, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+/**
+ * Runs `command` to the end and collects its output. `fd`, if given, is open in the
+ * program as descriptor 3.
+ */
+export async function runProcess(
+  command: string,
+  args: readonly string[],
+  fd?: number,
+): Promise<Finished> {
+  const stdio: StdioOptions = ['ignore', 'pipe', 'pipe', ...(fd === undefined ? [] : [fd])];
+  const child = await startProcess(command, args, { stdio });
   const [stdout, stderr] = child.stdio.slice(1, 3);
   if (!stdout || !stderr) throw new Error(`${command}: no output streams`);
   const out: Buffer[] = [];

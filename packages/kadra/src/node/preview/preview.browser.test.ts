@@ -1,4 +1,5 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { get } from 'node:http';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { launchBrowser, type Browser } from '../browser/launch.ts';
@@ -28,6 +29,18 @@ function waitFor(page: Page, expression: string, timeoutMs = 20_000): Promise<un
     })`,
     { timeoutMs: timeoutMs + 5_000 },
   );
+}
+
+/** The status of a GET of `target` sent as written; fetch would fold `..` first. */
+function rawStatus(url: string, target: string): Promise<number | undefined> {
+  return new Promise((resolve, reject) => {
+    get({ host: '127.0.0.1', port: new URL(url).port, path: target }, (response) => {
+      response.resume();
+      response.on('end', () => {
+        resolve(response.statusCode);
+      });
+    }).on('error', reject);
+  });
 }
 
 const SHOWN = `document.getElementById('stage').dataset.shown`;
@@ -182,6 +195,54 @@ export default defineComposition({
       expect(outside.status).toBe(400);
     } finally {
       await preview.close();
+    }
+  });
+
+  it('serves no hidden file and no path that URL parsing would fold', async () => {
+    // In a hidden folder itself: only the names below the project count.
+    const dir = await mkdtemp(path.join(examples, 'fixtures/.preview-'));
+    const entry = path.join(dir, 'scene.tsx');
+    await writeFile(entry, 'export default [];');
+    await writeFile(path.join(dir, 'plain.txt'), 'plain');
+    await writeFile(path.join(dir, '.npmrc'), 'hidden');
+    await mkdir(path.join(dir, '.cache'));
+    await writeFile(path.join(dir, '.cache', 'x.json'), '{}');
+    await mkdir(path.join(dir, 'media'));
+    await writeFile(path.join(dir, 'media', 'ok.txt'), 'ok');
+    await writeFile(path.join(dir, 'media', '.env'), 'hidden');
+    const preview = await startPreview({
+      entry,
+      port: 0,
+      assetRoots: { media: path.join(dir, 'media') },
+    });
+    try {
+      const render = preview.renderUrl;
+      expect(await (await fetch(`${render}plain.txt`)).text()).toBe('plain');
+      expect(await (await fetch(`${render}@assets/media/ok.txt`)).text()).toBe('ok');
+      for (const url of [
+        `${render}.npmrc`,
+        `${render}.npmrc?raw`,
+        `${render}.cache/x.json`,
+        `${render}@fs${path.join(dir, '.npmrc')}`,
+        // The workspace's own hidden files.
+        `${render}@fs${path.resolve(examples, '..', '.gitignore')}`,
+        `${render}@assets/media/.env`,
+        `${render}@video?src=${encodeURIComponent(`${render}.npmrc`)}&before=1`,
+      ]) {
+        expect((await fetch(url)).status, url).toBe(404);
+      }
+      const base = new URL(render).pathname;
+      expect(await rawStatus(render, `${base}plain.txt`)).toBe(200);
+      for (const target of [
+        `${base}media/../plain.txt`,
+        `${base}@assets/media/%2e%2e/plain.txt`,
+        `${base}@assets/media/..%5Cplain.txt`,
+      ]) {
+        expect(await rawStatus(render, target), target).toBe(404);
+      }
+    } finally {
+      await preview.close();
+      await rm(dir, { recursive: true, force: true });
     }
   });
 });

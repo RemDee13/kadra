@@ -1,15 +1,18 @@
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { get } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ASSETS_SEGMENT,
+  hasPlainPath,
   parseRange,
   startServer,
   VIDEO_SEGMENT,
   type Server,
   type VideoFrames,
 } from './server.ts';
+import { inputPath } from './video/tools.ts';
 
 describe('parseRange', () => {
   it('reads full, open and suffix ranges', () => {
@@ -29,10 +32,43 @@ describe('parseRange', () => {
   });
 });
 
+describe('hasPlainPath', () => {
+  it('accepts paths that URL parsing keeps as written', () => {
+    for (const url of [
+      '/t/@assets/media/clip.mp4',
+      '/t/a..b/..c/c.',
+      '/t/%2e%2e%2f/x',
+      '/t/x?src=../y',
+      '/t/x#..',
+      'http://127.0.0.1:1/t/@assets/media/clip.mp4',
+    ]) {
+      expect(hasPlainPath(url), url).toBe(true);
+    }
+  });
+
+  it('refuses dot segments, plain or encoded, backslashes, tabs and newlines', () => {
+    for (const url of [
+      '/t/../x',
+      '/t/./x',
+      '/t/..',
+      '/t/%2e%2E/x',
+      '/t/.%2e/x',
+      '/t/%2e/x',
+      '/t/a\\b',
+      '/t/.\t./x',
+      '/t/a\nb',
+      'http://127.0.0.1:1/t/../x',
+      'http://127.0.0.1:1\\t/x',
+    ]) {
+      expect(hasPlainPath(url), JSON.stringify(url)).toBe(false);
+    }
+  });
+});
+
 const decoded: { file: string; before: number }[] = [];
 const videoFrames: VideoFrames = {
   frame(file, before) {
-    decoded.push({ file, before });
+    decoded.push({ file: inputPath(file), before });
     if (before > 10) return Promise.reject(new Error('Past the end of the test'));
     return Promise.resolve({
       time: 0.5,
@@ -56,7 +92,12 @@ describe('startServer', () => {
     await mkdir(path.join(dir, 'media', 'clips'), { recursive: true });
     await writeFile(path.join(dir, 'media', 'clips', 'клип 1.cube'), body);
     await writeFile(path.join(dir, 'secret.txt'), 'outside');
+    await writeFile(path.join(dir, 'site', '.env'), 'hidden');
+    await writeFile(path.join(dir, 'media', '.env'), 'hidden');
+    await mkdir(path.join(dir, 'media', '.git'));
+    await writeFile(path.join(dir, 'media', '.git', 'config'), 'hidden');
     await symlink(path.join(dir, 'secret.txt'), path.join(dir, 'media', 'clips', 'link.txt'));
+    await symlink(dir, path.join(dir, 'media', 'up'));
     server = await startServer({
       siteDir: path.join(dir, 'site'),
       assetRoots: { media: path.join(dir, 'media') },
@@ -71,6 +112,20 @@ describe('startServer', () => {
 
   const asset = (rel: string) =>
     `${server.url}${ASSETS_SEGMENT}/media/${rel.split('/').map(encodeURIComponent).join('/')}`;
+
+  /** Sends `target` as written; fetch would fold `..` and `\\` before sending it. */
+  const rawGet = (target: string) =>
+    new Promise<{ status: number | undefined; body: string }>((resolve, reject) => {
+      const { port } = new URL(server.url);
+      get({ host: '127.0.0.1', port, path: target }, (response) => {
+        let text = '';
+        response.setEncoding('utf8');
+        response.on('data', (chunk: string) => (text += chunk));
+        response.on('end', () => {
+          resolve({ status: response.statusCode, body: text });
+        });
+      }).on('error', reject);
+    });
 
   it('listens on 127.0.0.1 behind a random token', () => {
     expect(server.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f-]{36}\/$/);
@@ -116,6 +171,43 @@ describe('startServer', () => {
       `${server.url}${ASSETS_SEGMENT}/media`,
     ];
     for (const url of paths) {
+      const response = await fetch(url);
+      expect(response.status, url).toBe(404);
+    }
+  });
+
+  it('refuses raw paths that URL parsing would fold, whatever they lead to', async () => {
+    const token = new URL(server.url).pathname.slice(1, -1);
+    const media = `/${token}/${ASSETS_SEGMENT}/media`;
+    expect((await rawGet(`${media}/clips/%D0%BA%D0%BB%D0%B8%D0%BF%201.cube`)).body).toBe(body);
+    for (const target of [
+      `${media}/../../index.html`,
+      `${media}/clips/../../../secret.txt`,
+      `${media}/clips/./%D0%BA%D0%BB%D0%B8%D0%BF%201.cube`,
+      `${media}/clips/%2e%2e/%2E%2E/%2e%2e/secret.txt`,
+      `${media}/clips/.%2e/%2e./%2e%2e/secret.txt`,
+      `${media}/..%2F..%2Fsecret.txt`,
+      `${media}/%2e%2e%2f%2e%2e%2fsecret.txt`,
+      `${media}/..%5C..%5Csecret.txt`,
+      `${media}/clips\\..\\..\\..\\secret.txt`,
+      `${media}/%252e%252e/%252e%252e/secret.txt`,
+      `${media}/clips/link.txt%00.cube`,
+      `${media}/%00`,
+    ]) {
+      const { status, body: text } = await rawGet(target);
+      expect(status, target).toBe(404);
+      expect(text, target).toBe('');
+    }
+  });
+
+  it('refuses hidden files and links to folders out of the root', async () => {
+    for (const url of [
+      `${server.url}.env`,
+      asset('.env'),
+      asset('.git/config'),
+      asset('up/secret.txt'),
+      asset('up/site/index.html'),
+    ]) {
       const response = await fetch(url);
       expect(response.status, url).toBe(404);
     }
@@ -174,6 +266,22 @@ describe('startServer', () => {
       expect(await missing.text()).toBe(`No file at ${asset('clips/nope.mp4')}`);
       const outside = await fetch(frameUrl(asset('clips/link.txt'), 1));
       expect(outside.status).toBe(404);
+    });
+
+    it('decodes no file by a URL that parsing would fold', async () => {
+      decoded.length = 0;
+      for (const src of [
+        `${server.url}${ASSETS_SEGMENT}/media/../../assets/entry.js`,
+        `${server.url}${ASSETS_SEGMENT}/media/%2e%2e/%2e%2e/assets/entry.js`,
+        `${server.url}${ASSETS_SEGMENT}/media/.\t./.\t./assets/entry.js`,
+        `${server.url}${ASSETS_SEGMENT}/media\\..\\..\\assets/entry.js`,
+        `${server.url}${ASSETS_SEGMENT}/media/.env`,
+        `${server.url}${ASSETS_SEGMENT}/media/up/secret.txt`,
+      ]) {
+        const response = await fetch(frameUrl(src, 1));
+        expect(response.status, src).toBe(404);
+      }
+      expect(decoded).toEqual([]);
     });
 
     it('passes the decoder error on', async () => {

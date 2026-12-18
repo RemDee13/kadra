@@ -1,5 +1,6 @@
 import { Decoder, type DecodedFrame } from './decoder.ts';
 import { probeMedia, type MediaInfo } from './probe.ts';
+import { inputPath, type MediaInput } from './tools.ts';
 
 export interface FrameServerOptions {
   /** Default: `ffmpeg` on the PATH. */
@@ -37,28 +38,30 @@ export class FrameServer {
     this.#maxDecoders = options.maxDecoders ?? 4;
   }
 
-  probe(file: string): Promise<MediaInfo> {
-    let probe = this.#probes.get(file);
+  probe(file: MediaInput): Promise<MediaInfo> {
+    const key = inputPath(file);
+    let probe = this.#probes.get(key);
     if (!probe) {
       probe = probeMedia(file, this.#ffprobePath);
-      this.#probes.set(file, probe);
-      probe.catch(() => this.#probes.delete(file));
+      this.#probes.set(key, probe);
+      probe.catch(() => this.#probes.delete(key));
     }
     return probe;
   }
 
   /** The frame of `file` on screen just before `before` seconds of it. */
-  frame(file: string, before: number): Promise<DecodedFrame> {
+  frame(file: MediaInput, before: number): Promise<DecodedFrame> {
     if (!Number.isFinite(before) || before <= 0) {
       return Promise.reject(new RangeError(`Frame time must be above 0, got ${String(before)}`));
     }
-    const result = (this.#locks.get(file) ?? Promise.resolve()).then(() =>
+    const key = inputPath(file);
+    const result = (this.#locks.get(key) ?? Promise.resolve()).then(() =>
       this.#frame(file, before),
     );
     const settled = result.catch(() => undefined);
-    this.#locks.set(file, settled);
+    this.#locks.set(key, settled);
     void settled.then(() => {
-      if (this.#locks.get(file) === settled) this.#locks.delete(file);
+      if (this.#locks.get(key) === settled) this.#locks.delete(key);
     });
     return result;
   }
@@ -70,11 +73,11 @@ export class FrameServer {
     await Promise.all(decoders.map((decoder) => decoder.close()));
   }
 
-  async #frame(file: string, before: number): Promise<DecodedFrame> {
+  async #frame(file: MediaInput, before: number): Promise<DecodedFrame> {
     if (this.#closed) throw new Error('The frame server is closed');
     const { video, duration } = await this.probe(file);
-    if (!video) throw new Error(`${file} has no video stream`);
-    let decoder = this.#reuse(file, before);
+    if (!video) throw new Error(`${inputPath(file)} has no video stream`);
+    let decoder = this.#reuse(inputPath(file), before);
     let start = Math.max(0, Math.min(before, duration ?? before) - SEEK_MARGIN_S);
     for (;;) {
       if (!decoder) {
@@ -96,7 +99,7 @@ export class FrameServer {
       // Nothing after the seek point: the source is shorter than it said. Look earlier.
       await this.#drop(decoder);
       decoder = undefined;
-      if (start === 0) throw new Error(`ffmpeg decoded no frame of ${file}`);
+      if (start === 0) throw new Error(`ffmpeg decoded no frame of ${inputPath(file)}`);
       start = Math.max(0, start - 10);
     }
   }

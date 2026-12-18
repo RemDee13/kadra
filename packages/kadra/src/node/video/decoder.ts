@@ -1,7 +1,7 @@
 import type { Readable } from 'node:stream';
 import { createInterface } from 'node:readline';
 import type { RunningProcess } from '../process.ts';
-import { startTool } from './tools.ts';
+import { inputPath, startTool, withInput, type MediaInput } from './tools.ts';
 import type { VideoStreamInfo } from './probe.ts';
 
 export interface DecodedFrame {
@@ -117,20 +117,22 @@ export class Decoder {
   }
 
   static async open(
-    file: string,
+    file: MediaInput,
     video: VideoStreamInfo,
     start: number,
     ffmpegPath: string,
   ): Promise<Decoder> {
-    const child = await startTool(
-      ffmpegPath,
-      'ffmpeg',
-      'ffmpegPath',
-      decoderArgs(file, video, start),
+    const child = await withInput(file, (name, fd) =>
+      startTool(ffmpegPath, 'ffmpeg', 'ffmpegPath', decoderArgs(name, video, start), [
+        'ignore',
+        'pipe',
+        'pipe',
+        ...(fd === undefined ? [] : [fd]),
+      ]),
     );
     const [, stdout, stderr] = child.stdio;
     if (!stdout || !stderr) throw new Error('ffmpeg: no output streams');
-    return new Decoder(file, start, child, readFrames(start, stdout, stderr));
+    return new Decoder(inputPath(file), start, child, readFrames(start, stdout, stderr));
   }
 
   /** Whether the frame for `before` is still ahead of this decoder, or the one it holds. */

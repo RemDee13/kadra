@@ -2,6 +2,7 @@ import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { build, normalizePath, type InlineConfig, type Plugin } from 'vite';
+import type { ServedFile } from './files.ts';
 import { startServer, type AssetRoots, type Server } from './server.ts';
 import { FrameServer } from './video/frame-server.ts';
 
@@ -20,7 +21,7 @@ export interface BundleOptions {
 export interface SiteInternals {
   readonly ffmpegPath: string;
   readonly frames: FrameServer;
-  resolveUrl(url: string): Promise<string | undefined>;
+  resolveUrl(url: string): Promise<ServedFile | undefined>;
 }
 
 const internals = new WeakMap<Site, SiteInternals>();
