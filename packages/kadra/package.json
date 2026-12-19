@@ -49,7 +49,7 @@
     }
   },
   "bin": {
-    "kadra": "./dist/node/cli/bin.js"
+    "kadra": "dist/node/cli/bin.js"
   },
   "files": [
     "dist",
