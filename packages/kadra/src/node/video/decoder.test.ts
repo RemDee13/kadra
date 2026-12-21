@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decoderArgs, ShowinfoParser } from './decoder.ts';
+import { decodeError, decoderArgs, ShowinfoParser } from './decoder.ts';
 
 describe('decoderArgs', () => {
   it('converts with the colour tags of the source to RGBA, keeping alpha when there is some', () => {
@@ -7,6 +7,7 @@ describe('decoderArgs', () => {
       '/clips/a.mov',
       {
         color: { matrix: 'bt709', range: 'pc' },
+        hdr: 'none',
         alpha: true,
         frameRate: 25,
         inputOptions: ['-c:v', 'libvpx-vp9'],
@@ -23,10 +24,57 @@ describe('decoderArgs', () => {
   it('does not seek when it decodes from the start', () => {
     const args = decoderArgs(
       '/clips/a.flv',
-      { color: { matrix: 'bt709', range: 'tv' }, alpha: false, frameRate: 25, inputOptions: [] },
+      {
+        color: { matrix: 'bt709', range: 'tv' },
+        hdr: 'none',
+        alpha: false,
+        frameRate: 25,
+        inputOptions: [],
+      },
       0,
     );
     expect(args).not.toContain('-ss');
+  });
+
+  it('tone maps HDR to BT.709 before the conversion to RGB', () => {
+    const video = {
+      color: { matrix: 'bt709', range: 'tv' as const },
+      hdr: 'tone-map' as const,
+      alpha: false,
+      frameRate: 25,
+      inputOptions: [],
+    };
+    const filters = (alpha: boolean) => {
+      const args = decoderArgs('/clips/hdr.mov', { ...video, alpha }, 0);
+      return args[args.indexOf('-vf') + 1];
+    };
+    expect(filters(false)).toBe(
+      'showinfo,zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,' +
+        'tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv444p10le,' +
+        'scale=in_color_matrix=bt709:in_range=tv:flags=accurate_rnd+full_chroma_int,' +
+        'format=gbrp,format=rgba',
+    );
+    expect(filters(true)).toContain(
+      'format=gbrapf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,' +
+        'format=yuva444p10le,',
+    );
+  });
+});
+
+describe('decodeError', () => {
+  it('names zscale when this ffmpeg lacks it', () => {
+    const error = decodeError([
+      "[AVFilterGraph @ 0x1] No such filter: 'zscale'",
+      'Error opening output files: Filter not found',
+    ]);
+    expect(error?.message).toMatch(/no zscale filter, which kadra needs to turn HDR video/);
+  });
+
+  it('keeps the lines that read like errors, and says nothing without any', () => {
+    expect(decodeError(['Input #0, mov', 'Invalid data found'])?.message).toBe(
+      'Invalid data found',
+    );
+    expect(decodeError(['Input #0, mov'])).toBeUndefined();
   });
 });
 

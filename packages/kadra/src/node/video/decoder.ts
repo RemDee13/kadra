@@ -26,6 +26,21 @@ const STDERR_LINES_KEPT = 20;
 // to the next one. Times here are sums of floats, so "exactly" needs some slack.
 const SAME_TIME_S = 1e-6;
 
+/**
+ * HDR to SDR: linear light, BT.709 primaries, the hable curve without desaturation, then
+ * BT.709 TV-range YUV at 10 bits, which `scale` then reads like any SDR source.
+ */
+export function toneMapFilters(alpha: boolean): string[] {
+  return [
+    'zscale=t=linear:npl=100',
+    `format=${alpha ? 'gbrapf32le' : 'gbrpf32le'}`,
+    'zscale=p=bt709',
+    'tonemap=hable:desat=0',
+    'zscale=t=bt709:m=bt709:r=tv',
+    `format=${alpha ? 'yuva444p10le' : 'yuv444p10le'}`,
+  ];
+}
+
 /** The ffmpeg arguments that decode `file` from `start` seconds to RGBA on stdout. */
 export function decoderArgs(file: string, video: VideoStreamInfo, start: number): string[] {
   const { matrix, range } = video.color;
@@ -33,6 +48,7 @@ export function decoderArgs(file: string, video: VideoStreamInfo, start: number)
   // values match it byte for byte, then repack as RGBA for the canvas.
   const filters = [
     'showinfo',
+    ...(video.hdr === 'tone-map' ? toneMapFilters(video.alpha) : []),
     `scale=in_color_matrix=${matrix}:in_range=${range}:flags=accurate_rnd+full_chroma_int`,
     `format=${video.alpha ? 'gbrap' : 'gbrp'}`,
     'format=rgba',
@@ -219,6 +235,14 @@ async function* readFrames(
     }
   };
 
+  const stderrClosed = async (): Promise<void> => {
+    while (!stderrEnded) {
+      await new Promise<void>((resolve) => {
+        wake = resolve;
+      });
+    }
+  };
+
   let index = 0;
   let info: FrameInfo | undefined;
   let frame: Buffer | undefined;
@@ -243,8 +267,22 @@ async function* readFrames(
     }
   }
   if (frame) throw new Error('ffmpeg stopped in the middle of a frame');
-  if (index === 0 && messages.length > 0) {
-    const errors = messages.filter((line) => /error|invalid|no such|not/i.test(line));
-    if (errors.length > 0) throw new Error(errors.join('\n'));
+  if (index === 0) {
+    // ffmpeg's last words may still be on their way when stdout ends.
+    await stderrClosed();
+    const error = decodeError(messages);
+    if (error) throw error;
   }
+}
+
+/** Why ffmpeg gave no frame, from the last lines it wrote; `undefined` if they don't say. */
+export function decodeError(messages: readonly string[]): Error | undefined {
+  if (messages.some((line) => line.includes("No such filter: 'zscale'"))) {
+    return new Error(
+      'This ffmpeg has no zscale filter, which kadra needs to turn HDR video into SDR. ' +
+        'Use an ffmpeg built with zimg (--enable-libzimg)',
+    );
+  }
+  const errors = messages.filter((line) => /error|invalid|no such|not/i.test(line));
+  return errors.length > 0 ? new Error(errors.join('\n')) : undefined;
 }

@@ -75,6 +75,8 @@ import { Video } from 'kadra-video';
 
 ffmpeg decodes the video, and the frame waits for the right video frame. The video frame shown is the last one that starts before the middle of the composition frame, as ffmpeg's `fps` filter picks it, so the result matches a plain ffmpeg conversion of the clip. ffmpeg converts it to RGB with the colour matrix and range from the file's own tags.
 
+HDR video, in HLG or PQ, is tone mapped to SDR BT.709 first: to linear light, then BT.709 primaries, then the hable curve without desaturation. Dolby Vision from phones sits on an HLG or PQ base layer and is tone mapped from it; Dolby Vision without such a layer is refused. Tone mapping needs ffmpeg's `zscale` filter, which comes with [zimg](https://github.com/sekrit-twc/zimg): see [Troubleshooting](troubleshooting.md#ffmpeg).
+
 The video starts with the enclosing `Sequence`. Its timing props:
 
 | Prop | Meaning |

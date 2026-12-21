@@ -192,6 +192,68 @@ describe('formats from cameras, screen recorders and older tools', () => {
   });
 });
 
+describe('HDR video', () => {
+  // zscale needs zimg, which some builds leave out (Homebrew's among them).
+  const hasZscale = execFileSync('ffmpeg', ['-hide_banner', '-filters'])
+    .toString('utf8')
+    .includes(' zscale ');
+  // The chain a plain ffmpeg render tone maps with, after its fps filter.
+  const toneMap = (alpha: boolean) =>
+    `zscale=t=linear:npl=100,format=${alpha ? 'gbrapf32le' : 'gbrpf32le'},zscale=p=bt709,` +
+    `tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,` +
+    `format=${alpha ? 'yuva444p10le' : 'yuv444p10le'}`;
+  const clips = [
+    { name: 'PQ', file: 'pq.mov', transfer: 'smpte2084', alpha: false },
+    { name: 'HLG', file: 'hlg.mov', transfer: 'arib-std-b67', alpha: false },
+    { name: 'PQ with alpha', file: 'pq-alpha.mov', transfer: 'smpte2084', alpha: true },
+  ];
+
+  const makeHdrClip = (file: string, transfer: string, alpha: boolean) => {
+    const target = path.join(dir, file);
+    const pixels = alpha
+      ? 'format=rgba,colorchannelmixer=aa=0.5,format=yuva444p10le'
+      : 'format=yuv422p10le';
+    // The encoder takes the colour tags from the frames, so they are set on the frames.
+    const tags = `setparams=color_primaries=bt2020:color_trc=${transfer}:colorspace=bt2020nc:range=tv`;
+    execFileSync('ffmpeg', [
+      ...['-v', 'error', '-y', '-f', 'lavfi', '-i'],
+      `testsrc2=size=64x36:rate=10:duration=1,${pixels},${tags}`,
+      ...['-c:v', 'prores_ks', '-profile:v', alpha ? '4444' : '3', target],
+    ]);
+    return target;
+  };
+
+  it.runIf(hasZscale).each(clips)(
+    'tone maps $name like a plain ffmpeg render',
+    async ({ file, transfer, alpha }) => {
+      const target = makeHdrClip(file, transfer, alpha);
+      const size = { width: 64, height: 36 };
+      const expected = referenceFrames({
+        file: target,
+        matrix: 'bt709',
+        fps: 10,
+        ...size,
+        filters: toneMap(alpha),
+        alpha,
+      });
+      const untouched = referenceFrames({ file: target, matrix: 'bt2020', fps: 10, ...size });
+      for (const n of [0, 1, 5, 9]) {
+        const frame = await server.frame(target, (n + 0.5) / 10);
+        expect(frame.data.equals(expected[n] ?? Buffer.alloc(0)), `frame ${String(n)}`).toBe(true);
+        expect(frame.data.equals(untouched[n] ?? Buffer.alloc(0))).toBe(false);
+        if (alpha) expect(frame.data[3]).toBeLessThan(255);
+      }
+    },
+  );
+
+  it.skipIf(hasZscale)('says that this ffmpeg cannot tone map', async () => {
+    const target = makeHdrClip('pq-no-zscale.mov', 'smpte2084', false);
+    await expect(server.frame(target, 0.05)).rejects.toThrow(
+      'This ffmpeg has no zscale filter, which kadra needs to turn HDR video into SDR',
+    );
+  });
+});
+
 it('opens no playlist, list or image pattern that could lead ffmpeg on to other files', async () => {
   // All would play without the format list: the segment and the images sit beside them.
   makeClip(path.join(dir, 'segment.ts'), 'testsrc2=size=64x64:rate=10:duration=1');
