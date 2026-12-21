@@ -1,5 +1,5 @@
 import { statfsSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp } from 'node:fs/promises';
 import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -10,6 +10,7 @@ import { startProcess, type ExitStatus, type RunningProcess } from '../process.t
 import { CdpConnection, NoResult, PipeTransport } from './cdp.ts';
 import { resolveBrowser, type ResolveBrowserOptions } from './install.ts';
 import { openPage, type Page, type PageProxy, type PageSize } from './page.ts';
+import { removePath } from '../remove.ts';
 
 export interface LaunchBrowserOptions extends ResolveBrowserOptions {
   /** Chrome's sandbox. Turn it off only where it cannot work, e.g. as root in a container. */
@@ -336,5 +337,5 @@ const settled = (): true => true;
 
 // Chrome may still be writing to the profile for a moment after its process has exited.
 async function removeProfile(dir: string): Promise<void> {
-  await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  await removePath(dir);
 }

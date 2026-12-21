@@ -1,4 +1,4 @@
-import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { build, normalizePath, type InlineConfig, type Plugin } from 'vite';
@@ -6,6 +6,7 @@ import type { ServedFile } from './files.ts';
 import { startServer, type AssetRoots, type Server } from './server.ts';
 import { FrameServer } from './video/frame-server.ts';
 import { withViteEnv } from './vite-env.ts';
+import { removePath } from './remove.ts';
 
 export interface BundleOptions {
   /** The file whose default export is the project's compositions. */
@@ -63,7 +64,7 @@ export async function bundle(options: BundleOptions): Promise<Site> {
     await writeFile(path.join(dir, 'index.html'), renderPageHtml(css));
     server = await startServer({ siteDir: dir, assetRoots: options.assetRoots, videoFrames });
   } catch (error) {
-    await rm(dir, { recursive: true, force: true });
+    await removePath(dir);
     throw error;
   }
   const running = server;
@@ -73,7 +74,7 @@ export async function bundle(options: BundleOptions): Promise<Site> {
     dir,
     dispose() {
       disposing ??= Promise.allSettled([running.close(), videoFrames.close()]).then(() =>
-        rm(dir, { recursive: true, force: true }),
+        removePath(dir),
       );
       return disposing;
     },

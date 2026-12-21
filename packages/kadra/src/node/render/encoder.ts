@@ -1,8 +1,9 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { RunningProcess } from '../process.ts';
 import { runTool, startTool } from '../video/tools.ts';
+import { removePath } from '../remove.ts';
 
 export type Codec = 'h264' | 'prores' | 'prores-4444' | 'vp9' | 'gif' | 'png';
 
@@ -263,7 +264,7 @@ export async function startEncoder(
     async abort() {
       stdin.destroy();
       await child.stop(1_000);
-      await rm(output, { force: true });
+      await removePath(output);
     },
   };
 }
@@ -276,7 +277,7 @@ export async function startGifEncoder(
 ): Promise<FrameSink> {
   const dir = await mkdtemp(path.join(tmpdir(), 'kadra-gif-'));
   const frames = path.join(dir, 'frames.mkv');
-  const removeDir = () => rm(dir, { recursive: true, force: true });
+  const removeDir = () => removePath(dir);
   let encoder: FrameSink;
   try {
     encoder = await startEncoder(ffmpegPath, settings, frames);
@@ -305,7 +306,7 @@ export async function startGifEncoder(
     async abort() {
       await encoder.abort();
       await removeDir();
-      await rm(output, { force: true });
+      await removePath(output);
     },
   };
 }
@@ -322,7 +323,7 @@ export async function startPngSequence(output: string): Promise<FrameSink> {
     },
     finish: () => Promise.resolve(),
     async abort() {
-      await Promise.all(written.map((file) => rm(file, { force: true })));
+      await Promise.all(written.map(removePath));
     },
   };
 }
