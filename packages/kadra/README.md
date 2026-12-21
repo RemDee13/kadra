@@ -17,6 +17,7 @@ Write video as React components. kadra opens your scenes in headless Chrome, cap
 
 - **Scenes and transitions:** cut, crossfade, slide, push, wipe or your own, kept as plain data.
 - **Captions** from SRT or WebVTT, word by word.
+- **Lottie** animations from `kadra-video/lottie`, frame-exact.
 - **Media:** images, web fonts, `<Video>` decoded by ffmpeg from MP4, MOV, WebM, MKV, AVI, MPEG-TS, MXF, FLV and more, and `<Audio>` mixed sample by sample.
 - **Output:** H.264, ProRes 422 and 4444, VP9 with alpha, GIF, PNG stills and sequences.
 - **Preview** in your browser, frame by frame, with hot reload.

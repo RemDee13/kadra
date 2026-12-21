@@ -7,9 +7,11 @@
     // Check against kadra's sources, so the examples type-check before kadra is built.
     "paths": {
       "kadra-video": ["../packages/kadra/src/index.ts"],
-      "kadra-video/node": ["../packages/kadra/src/node/index.ts"]
+      "kadra-video/node": ["../packages/kadra/src/node/index.ts"],
+      "kadra-video/lottie": ["../packages/kadra/src/lottie/index.ts"]
     }
   },
-  "include": ["**/*.ts", "**/*.tsx"],
+  // With kadra's own declarations of untyped modules it imports.
+  "include": ["**/*.ts", "**/*.tsx", "../packages/kadra/src/**/*.d.ts"],
   "exclude": ["node_modules"]
 }

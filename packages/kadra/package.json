@@ -43,6 +43,10 @@
       "types": "./dist/node/index.d.ts",
       "default": "./dist/node/index.js"
     },
+    "./lottie": {
+      "types": "./dist/lottie/index.d.ts",
+      "default": "./dist/lottie/index.js"
+    },
     "./internal/page": {
       "types": "./dist/runtime/page.d.ts",
       "default": "./dist/runtime/page.js"
@@ -65,13 +69,20 @@
     "zod": "4.6.7"
   },
   "peerDependencies": {
+    "lottie-web": "^5.12.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
+  },
+  "peerDependenciesMeta": {
+    "lottie-web": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "22.20.8",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "lottie-web": "5.13.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }

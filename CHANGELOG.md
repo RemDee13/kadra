@@ -4,6 +4,12 @@ All notable changes to kadra are listed here. Versions 0.x are experimental: a m
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `kadra-video/lottie`: `<Lottie>` plays a Lottie animation from `animationData` or a `src` URL, drawn as SVG by lottie-web on the composition's clock, with `trimStart`, `speed`, `loop` and `fit`. Each frame waits for the animation, its fonts and its images. lottie-web is an optional peer dependency: install it in projects that use `<Lottie>`.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
@@ -90,6 +96,7 @@ The first release, published to reserve the package name.
 - `renderVideo()`: parallel tabs, H.264, ProRes 422 HQ, ProRes 4444, VP9 and PNG sequences, alpha, a sample-accurate audio mix with per-frame volume, progress, ranges and cancellation.
 - The `kadra` command: `render`, `still`, `compositions` and `browser install`.
 
+[Unreleased]: https://github.com/RemDee13/kadra/compare/v0.3.0...HEAD
 [0.3.0]: https://github.com/RemDee13/kadra/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/RemDee13/kadra/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/RemDee13/kadra/compare/v0.2.0...v0.2.1

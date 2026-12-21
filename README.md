@@ -194,6 +194,7 @@ Frames from the [examples](examples/README.md). The tests render every example o
 | Transitions | `Scenes`, `Scene`: crossfade, slide, push, wipe, custom with `useSceneTransition` | [Scenes and transitions](docs/scenes.md) |
 | Captions | `parseCaptions` for SRT and WebVTT, `useCaption`, word by word | [Captions](docs/captions.md) |
 | Media | `Image`, `Video`, `Audio`, `useFonts`, asset roots; video from MP4, MOV, WebM, MKV, AVI, MPEG-TS, MPEG-PS, MXF, WMV, FLV, DV and GIF | [Images, fonts, video and sound](docs/media.md) |
+| Lottie | `Lottie` from `kadra-video/lottie`, on the composition's clock, with `lottie-web` | [Lottie](docs/lottie.md) |
 | Readiness | holds, fonts, image decoding, `useHold` | [When a frame is ready](docs/readiness.md) |
 | Output | PNG stills, H.264, ProRes 422 and 4444, VP9 with alpha, GIF, PNG sequences, mixed sound | [Rendering from Node](docs/rendering.md) |
 | Rendering | parallel tabs, progress, ranges, cancellation with `AbortSignal`, `network: 'local'` for props you do not trust | [Rendering from Node](docs/rendering.md) |
@@ -211,7 +212,7 @@ On a MacBook Air with an M2 and 8 GB of memory, the 720p examples render at 10 t
 
 ## What's next
 
-- 3D and Lottie as separate modules
+- 3D as a separate module
 - Windows
 
 Each release is in the [changelog](CHANGELOG.md).
