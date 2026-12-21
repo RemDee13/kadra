@@ -53,11 +53,14 @@ export async function startProcess(
 
   running.add(child);
   let hasExited = false;
+  let stopping = false;
   const exited = new Promise<ExitStatus>((resolve) => {
     child.once('exit', (code, signal) => {
       hasExited = true;
       running.delete(child);
-      resolve({ code, signal });
+      // taskkill ends a program with exit code 1; report it as stopped, as kill() would.
+      const ended = stopping && process.platform === 'win32' && code !== 0;
+      resolve(ended ? { code: null, signal: 'SIGTERM' } : { code, signal });
     });
   });
 
@@ -71,6 +74,7 @@ export async function startProcess(
     },
     async stop(graceMs = 5_000) {
       if (hasExited) return exited;
+      stopping = true;
       const ended = endProcess(child, pid);
       const timer = setTimeout(() => child.kill('SIGKILL'), graceMs);
       try {
