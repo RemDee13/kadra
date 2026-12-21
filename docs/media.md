@@ -105,4 +105,4 @@ It takes `src`, `trimStart`, `speed`, `volume` and `muted`, with the same meanin
 
 Every frame reports the sounds it plays. After the frames, kadra mixes them: ffmpeg decodes the part of each file that was heard, at its speed and with its pitch kept, and kadra applies the volume of each frame, sample by sample. A volume function is evaluated once per frame, and kadra ramps between the values, so a fade has no steps. The mix goes into the output as AAC in `.mp4` and `.mkv`, as PCM in `.mov`, as Opus in `.webm`, and as a PCM `audio.wav` beside a PNG sequence.
 
-The preview does not play sound yet.
+The preview plays the sound too, from the same ffmpeg, while it [plays](preview.md#playback).

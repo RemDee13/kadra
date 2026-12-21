@@ -24,6 +24,19 @@ export interface MixOptions {
   signal?: AbortSignal | undefined;
 }
 
+/**
+ * The filters that put a source's sound on the render's clock and channels; the preview
+ * plays it through the same ones.
+ */
+export function sourceFilters(channels: number | undefined): string[] {
+  return [
+    // ffmpeg would spread mono over two channels 3 dB quieter; a mono file plays at full level.
+    ...(channels === 1 ? ['pan=stereo|c0=c0|c1=c0'] : []),
+    // Pads a source that starts late, so its sound stays at the time the scene asked for.
+    `aresample=${String(SAMPLE_RATE)}:async=1:first_pts=0`,
+  ];
+}
+
 /** The ffmpeg arguments that decode the part of `file` a clip plays, as stereo float PCM. */
 export function clipDecodeArgs(
   file: string,
@@ -33,10 +46,7 @@ export function clipDecodeArgs(
 ): string[] {
   const length = (clip.volumes.length / fps) * clip.speed;
   const filters = [
-    // ffmpeg would spread mono over two channels 3 dB quieter; a mono file plays at full level.
-    ...(channels === 1 ? ['pan=stereo|c0=c0|c1=c0'] : []),
-    // Pads a source that starts late, so its sound stays at the time the scene asked for.
-    `aresample=${String(SAMPLE_RATE)}:async=1:first_pts=0`,
+    ...sourceFilters(channels),
     `atrim=start=${String(clip.sourceTime)}:end=${String(clip.sourceTime + length)}`,
     'asetpts=PTS-STARTPTS',
     ...tempoFilters(clip.speed),

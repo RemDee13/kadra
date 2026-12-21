@@ -69,6 +69,10 @@ export function previewPageHtml(entryName: string): string {
       .error:empty { display: none; }
       .stage .error { position: absolute; left: 16px; right: 16px; bottom: 16px; }
       .keys { color: var(--muted); font-size: 12px; }
+      .play { min-width: 64px; }
+      .play[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+      .option { display: flex; gap: 4px; align-items: center; color: var(--muted); white-space: nowrap; }
+      .option input { accent-color: var(--accent); }
     </style>
   </head>
   <body>
@@ -88,13 +92,16 @@ export function previewPageHtml(entryName: string): string {
         <textarea id="props" spellcheck="false" aria-describedby="props-error"></textarea>
         <pre class="error" id="props-error"></pre>
         <button type="button" id="reset-props">Reset to defaults</button>
-        <p class="keys">← → one frame, Shift for one second, Home and End for the ends.</p>
+        <p class="keys">Space plays and pauses. ← → one frame, Shift for one second, Home and End for the ends.</p>
       </aside>
     </main>
     <footer>
+      <button type="button" id="play" class="play" aria-pressed="false">Play</button>
       <input type="range" id="slider" min="0" max="0" value="0" aria-label="Frame">
       <input type="number" id="frame-number" min="0" value="0" aria-label="Frame number">
       <span class="time" id="time"></span>
+      <label class="option"><input type="checkbox" id="loop"> Loop</label>
+      <label class="option" title="Slower than real time when a frame takes long to draw, and without sound"><input type="checkbox" id="every-frame"> Every frame</label>
     </footer>
     <script type="module" src="./main.js"></script>
   </body>

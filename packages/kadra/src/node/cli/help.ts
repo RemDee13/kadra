@@ -16,7 +16,7 @@ const TEXTS: Readonly<Record<CommandName | 'all', string>> = {
 Usage:
   kadra render <entry> <composition> <output>   Render a video file or a PNG sequence
   kadra still <entry> <composition> <output>    Render one frame to PNG
-  kadra preview <entry>                          Step through frames in the browser
+  kadra preview <entry>                          Play and step through frames in the browser
   kadra compositions <entry>                     List the compositions of a project
   kadra browser install                          Download Chrome Headless Shell
 
