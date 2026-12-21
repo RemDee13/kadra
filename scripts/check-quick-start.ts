@@ -41,7 +41,9 @@ export function quickStart(markdown: string): { scenes: string; commands: string
 function run(command: string, args: readonly string[], options: SpawnSyncOptions): string {
   const started = performance.now();
   const result = spawnSync(command, args, { encoding: 'utf8', ...options });
-  const output = `${String(result.stdout)}${String(result.stderr)}`.trim();
+  const output = result.error
+    ? result.error.message
+    : `${String(result.stdout)}${String(result.stderr)}`.trim();
   if (result.status !== 0) {
     throw new Error(`${command} ${args.join(' ')} failed (${String(result.status)}):\n${output}`);
   }
@@ -71,8 +73,10 @@ async function main(): Promise<void> {
   const dir = await mkdtemp(path.join(tmpdir(), 'kadra-quick-start-'));
   try {
     console.log(`Quick start in ${dir}`);
-    run('pnpm', ['--filter', 'kadra-video', 'build'], { cwd: root });
-    run('pnpm', ['--filter', 'kadra-video', 'pack', '--pack-destination', dir], { cwd: root });
+    // pnpm is a .cmd file on Windows, which Node starts only through a shell.
+    const pnpm = { cwd: root, shell: process.platform === 'win32' };
+    run('pnpm', ['--filter', 'kadra-video', 'build'], pnpm);
+    run('pnpm', ['--filter', 'kadra-video', 'pack', '--pack-destination', dir], pnpm);
     const tarball = (await readdir(dir)).find((name) => name.endsWith('.tgz'));
     if (!tarball) throw new Error('pnpm pack wrote no tarball');
     await writeFile(
