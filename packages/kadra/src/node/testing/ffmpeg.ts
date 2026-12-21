@@ -11,6 +11,10 @@ export interface ReferenceOptions {
   trimStart?: number;
   width: number;
   height: number;
+  /** Filters between the fps filter and the conversion to RGB, such as tone mapping. */
+  filters?: string;
+  /** Keeps the alpha plane. Default: false. */
+  alpha?: boolean;
 }
 
 /**
@@ -19,6 +23,7 @@ export interface ReferenceOptions {
  */
 export function referenceFrames(options: ReferenceOptions): Buffer[] {
   const { file, matrix, fps, speed = 1, trimStart = 0, width, height } = options;
+  const { filters, alpha = false } = options;
   const args = ['-hide_banner', '-loglevel', 'error'];
   if (trimStart > 0) args.push('-ss', String(trimStart / fps));
   args.push(
@@ -27,22 +32,25 @@ export function referenceFrames(options: ReferenceOptions): Buffer[] {
     file,
     '-vf',
     `setpts=(PTS-STARTPTS)/${String(speed)},fps=${String(fps)},` +
-      `scale=in_color_matrix=${matrix}:in_range=tv:flags=accurate_rnd+full_chroma_int,format=gbrp`,
+      (filters === undefined ? '' : `${filters},`) +
+      `scale=in_color_matrix=${matrix}:in_range=tv:flags=accurate_rnd+full_chroma_int,` +
+      `format=${alpha ? 'gbrap' : 'gbrp'}`,
     '-f',
     'rawvideo',
     'pipe:1',
   );
   const all = execFileSync('ffmpeg', args, { maxBuffer: 1 << 30 });
   const plane = width * height;
+  const planes = alpha ? 4 : 3;
   const frames: Buffer[] = [];
-  for (let base = 0; base + plane * 3 <= all.length; base += plane * 3) {
+  for (let base = 0; base + plane * planes <= all.length; base += plane * planes) {
     const rgba = Buffer.alloc(plane * 4);
     for (let i = 0; i < plane; i++) {
-      // gbrp stores the planes as G, B, R.
+      // gbrp stores the planes as G, B, R, and gbrap then A.
       rgba[i * 4] = all[base + 2 * plane + i] ?? 0;
       rgba[i * 4 + 1] = all[base + i] ?? 0;
       rgba[i * 4 + 2] = all[base + plane + i] ?? 0;
-      rgba[i * 4 + 3] = 255;
+      rgba[i * 4 + 3] = alpha ? (all[base + 3 * plane + i] ?? 0) : 255;
     }
     frames.push(rgba);
   }

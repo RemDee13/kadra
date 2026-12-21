@@ -77,6 +77,12 @@ export class FrameServer {
     if (this.#closed) throw new Error('The frame server is closed');
     const { video, duration } = await this.probe(file);
     if (!video) throw new Error(`${inputPath(file)} has no video stream`);
+    if (video.hdr === 'unsupported') {
+      throw new Error(
+        `${inputPath(file)} is Dolby Vision video without an HLG or PQ base layer, ` +
+          'which kadra cannot turn into SDR',
+      );
+    }
     let decoder = this.#reuse(inputPath(file), before);
     let start = Math.max(0, Math.min(before, duration ?? before) - SEEK_MARGIN_S);
     for (;;) {

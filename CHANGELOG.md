@@ -4,6 +4,12 @@ All notable changes to kadra are listed here. Versions 0.x are experimental: a m
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- HDR video. `<Video>` and `useVideoFrame()` tone map HLG and PQ sources, Dolby Vision on an HLG or PQ base layer included, to SDR BT.709 as they decode them: linear light, BT.709 primaries, the hable curve without desaturation. The frames match a plain ffmpeg conversion through the same filters. Before, kadra drew HDR video as if it were SDR, with washed-out colours. Tone mapping needs ffmpeg's `zscale` filter, which comes with zimg; an ffmpeg without it now fails on HDR video with a message that says so. Dolby Vision without an HLG or PQ base layer is refused.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added
@@ -107,6 +113,7 @@ The first release, published to reserve the package name.
 - `renderVideo()`: parallel tabs, H.264, ProRes 422 HQ, ProRes 4444, VP9 and PNG sequences, alpha, a sample-accurate audio mix with per-frame volume, progress, ranges and cancellation.
 - The `kadra` command: `render`, `still`, `compositions` and `browser install`.
 
+[Unreleased]: https://github.com/RemDee13/kadra/compare/v0.5.0...HEAD
 [0.5.0]: https://github.com/RemDee13/kadra/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/RemDee13/kadra/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/RemDee13/kadra/compare/v0.2.2...v0.3.0

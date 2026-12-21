@@ -16,7 +16,10 @@ export interface SourceColor {
 }
 
 export interface VideoStreamInfo {
+  /** The colours as `scale` reads them: after tone mapping, when there is some. */
   color: SourceColor;
+  /** How the picture reaches SDR: as it is, tone mapped from HLG or PQ, or not at all. */
+  hdr: 'none' | 'tone-map' | 'unsupported';
   alpha: boolean;
   /** Frames per second, when the file states it. */
   frameRate: number | undefined;
@@ -41,10 +44,12 @@ const Stream = z.object({
   pix_fmt: z.string().optional(),
   color_space: z.string().optional(),
   color_range: z.string().optional(),
+  color_transfer: z.string().optional(),
   avg_frame_rate: z.string().optional(),
   r_frame_rate: z.string().optional(),
   tags: z.record(z.string(), z.string()).optional(),
   disposition: z.object({ attached_pic: z.number().optional() }).optional(),
+  side_data_list: z.array(z.object({ side_data_type: z.string().optional() })).optional(),
 });
 
 const Probe = z.object({
@@ -76,6 +81,26 @@ export function sourceColor(stream: {
   };
 }
 
+// PQ (HDR10 and most Dolby Vision) and HLG.
+const HDR_TRANSFERS: ReadonlySet<string> = new Set(['smpte2084', 'arib-std-b67']);
+
+/**
+ * How a source reaches SDR. Dolby Vision from phones sits on an HLG or PQ base layer and
+ * is tone mapped from it; Dolby Vision with no such layer has colours zscale cannot read.
+ */
+export function hdrConversion(stream: {
+  color_transfer?: string | undefined;
+  side_data_list?: { side_data_type?: string | undefined }[] | undefined;
+}): VideoStreamInfo['hdr'] {
+  if (stream.color_transfer !== undefined && HDR_TRANSFERS.has(stream.color_transfer)) {
+    return 'tone-map';
+  }
+  const dolbyVision = stream.side_data_list?.some(
+    (data) => data.side_data_type?.includes('DOVI') === true,
+  );
+  return dolbyVision === true ? 'unsupported' : 'none';
+}
+
 function rate(value: string | undefined): number | undefined {
   const match = /^(\d+)\/(\d+)$/.exec(value ?? '');
   if (!match) return undefined;
@@ -94,8 +119,11 @@ export function parseProbe(json: unknown): MediaInfo {
     // VP9 keeps alpha in a side channel that only the libvpx decoder reads.
     const vp9Alpha = video.codec_name === 'vp9' && video.tags?.alpha_mode === '1';
     const pixelFormat = video.pix_fmt ?? '';
+    const hdr = hdrConversion(video);
     info = {
-      color: sourceColor(video),
+      // Tone mapping ends in BT.709 TV-range YUV, whatever the source was.
+      color: hdr === 'tone-map' ? { matrix: 'bt709', range: 'tv' } : sourceColor(video),
+      hdr,
       alpha: vp9Alpha || /^(yuva|gbrap|ya\d|rgba|bgra|argb|abgr)/.test(pixelFormat),
       frameRate: rate(video.avg_frame_rate) ?? rate(video.r_frame_rate),
       inputOptions: vp9Alpha ? ['-c:v', 'libvpx-vp9'] : [],

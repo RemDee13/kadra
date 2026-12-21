@@ -38,6 +38,10 @@ kadra runs ffmpeg and ffprobe as separate programs and does not install them. In
 
 kadra uses ffmpeg's `libx264`, `prores_ks`, `libvpx-vp9`, `aac`, `libopus`, `scale` and `atempo`. The builds from Homebrew and from the Debian and Ubuntu archives have them all; a minimal build may not.
 
+**`This ffmpeg has no zscale filter`**
+
+kadra tone maps HDR video to SDR with ffmpeg's `zscale` filter, which ffmpeg has only when it is built with zimg (`--enable-libzimg`). The Debian and Ubuntu packages have it; Homebrew's ffmpeg does not. Use an ffmpeg with zimg, or convert the clip to SDR before using it.
+
 **Colours of a clip look different in another player**
 
 kadra tags its output as BT.709, limited range, and reads the colour tags of the source clip. A player that ignores the tags, or a source without tags, can show slightly different colours. Compare with the same clip passed through ffmpeg alone: the two should match.

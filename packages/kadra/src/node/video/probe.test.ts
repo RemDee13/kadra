@@ -46,6 +46,7 @@ describe('parseProbe', () => {
       audioChannels: 2,
       video: {
         color: { matrix: 'bt709', range: 'tv' },
+        hdr: 'none',
         alpha: false,
         frameRate: 30000 / 1001,
         inputOptions: [],
@@ -65,6 +66,38 @@ describe('parseProbe', () => {
       ],
     });
     expect(vp9.video).toMatchObject({ alpha: true, inputOptions: ['-c:v', 'libvpx-vp9'] });
+  });
+
+  it('tone maps HLG and PQ, and Dolby Vision over them, into BT.709', () => {
+    const stream = (fields: Record<string, unknown>) =>
+      parseProbe({
+        streams: [
+          {
+            codec_type: 'video',
+            codec_name: 'hevc',
+            height: 2160,
+            pix_fmt: 'yuv420p10le',
+            color_space: 'bt2020nc',
+            color_range: 'tv',
+            ...fields,
+          },
+        ],
+      }).video;
+    for (const transfer of ['smpte2084', 'arib-std-b67']) {
+      expect(stream({ color_transfer: transfer })).toMatchObject({
+        hdr: 'tone-map',
+        color: { matrix: 'bt709', range: 'tv' },
+      });
+    }
+    const dolbyVision = [{ side_data_type: 'DOVI configuration record' }];
+    expect(stream({ color_transfer: 'arib-std-b67', side_data_list: dolbyVision })?.hdr).toBe(
+      'tone-map',
+    );
+    expect(stream({ side_data_list: dolbyVision })?.hdr).toBe('unsupported');
+    expect(stream({ color_transfer: 'bt709' })).toMatchObject({
+      hdr: 'none',
+      color: { matrix: 'bt2020', range: 'tv' },
+    });
   });
 
   it('accepts audio files and missing fields', () => {
