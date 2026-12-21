@@ -78,7 +78,7 @@ Render it:
 npx kadra render scenes.tsx intro out/intro.mp4 --props '{"title":"Episode 12"}'
 ```
 
-- `npx kadra preview scenes.tsx` opens the scene in your browser: step through it frame by frame, edit its props as JSON, and save the file to reload the frame you are on.
+- `npx kadra preview scenes.tsx` opens the scene in your browser: play it with sound or step through it frame by frame, edit its props as JSON, and save the file to reload the frame you are on.
 - `npx kadra still scenes.tsx intro out/frame.png --frame 45` renders one frame, `npx kadra compositions scenes.tsx` lists the compositions, and `npx kadra render --help` shows every option.
 - [Getting started](docs/getting-started.md) walks through a first project, and the [documentation](docs/README.md) has the full reference.
 
@@ -211,7 +211,6 @@ On a MacBook Air with an M2 and 8 GB of memory, the 720p examples render at 10 t
 
 ## What's next
 
-- A real-time player with sound in the preview
 - 3D and Lottie as separate modules
 - Windows
 

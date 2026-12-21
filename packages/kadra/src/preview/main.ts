@@ -1,5 +1,7 @@
 import type { CompositionInfo, PageResult, RenderPage } from '../runtime/page.tsx';
 import type { CompositionMetadata } from '../timeline/composition.ts';
+import { FrameRate, Playback } from './playback.ts';
+import { SoundPlayer } from './sound.ts';
 import { clampFrame, fitScale, frameMove, LatestOnly, parseProps, timecode } from './state.ts';
 
 // The preview page. The render page runs in the frame, and Vite reloads only the frame
@@ -35,6 +37,9 @@ const view = {
   props: element('props', HTMLTextAreaElement),
   propsError: element('props-error', HTMLElement),
   resetProps: element('reset-props', HTMLButtonElement),
+  play: element('play', HTMLButtonElement),
+  loop: element('loop', HTMLInputElement),
+  everyFrame: element('every-frame', HTMLInputElement),
   slider: element('slider', HTMLInputElement),
   frameNumber: element('frame-number', HTMLInputElement),
   time: element('time', HTMLElement),
@@ -58,8 +63,12 @@ const state = {
   metadata: undefined as CompositionMetadata | undefined,
   metadataStale: true,
   frame: Number(initial.get('frame') ?? 0) || 0,
+  playback: undefined as Playback | undefined,
 };
 const queue = new LatestOnly();
+const sounds = new SoundPlayer(
+  (src) => new URL(`./render/@sound?src=${encodeURIComponent(src)}`, location.href).href,
+);
 let generation = 0;
 
 function message(error: unknown): string {
@@ -113,6 +122,8 @@ async function connect(): Promise<void> {
   generation += 1;
   const current = generation;
   state.connection = undefined;
+  stopPlayback();
+  sounds.reset();
   const win = view.render.contentWindow;
   if (!win) return;
   setStatus('Loading scenes…');
@@ -131,6 +142,7 @@ async function connect(): Promise<void> {
   });
   gone.catch(() => undefined);
   win.addEventListener('pagehide', () => {
+    stopPlayback();
     leave(new PageGone('The scenes are reloading'));
     setStatus('Reloading…');
   });
@@ -243,29 +255,43 @@ function goTo(frame: number): void {
   const total = state.metadata?.durationInFrames;
   state.frame = total === undefined ? Math.max(0, Math.round(frame)) : clampFrame(frame, total);
   showFrameNumber();
+  if (state.playback) {
+    state.playback.seek(state.frame, performance.now());
+    return;
+  }
   saveUrl();
   draw();
 }
 
+/** The composition's metadata for the current props, read again after they change. */
+async function currentMetadata(
+  connection: Connection,
+  id: string,
+): Promise<CompositionMetadata | undefined> {
+  if (state.metadataStale) {
+    state.metadataStale = false;
+    try {
+      state.metadata = await call(connection, (page) => page.metadata(id, state.props));
+    } catch (error) {
+      state.metadataStale = true;
+      throw error;
+    }
+    applyMetadata();
+  }
+  return state.metadata;
+}
+
 /** Draws the current frame; of the draws asked for while one runs, only the last runs. */
 function draw(): void {
+  // Playback draws the frames itself, with the props as they are at each frame.
+  if (state.playback) return;
   queue.run(async () => {
     const connection = state.connection;
     const id = state.id;
     if (!connection || id === undefined) return;
     setStatus('Drawing…');
     try {
-      if (state.metadataStale) {
-        state.metadataStale = false;
-        try {
-          state.metadata = await call(connection, (page) => page.metadata(id, state.props));
-        } catch (error) {
-          state.metadataStale = true;
-          throw error;
-        }
-        applyMetadata();
-      }
-      const metadata = state.metadata;
+      const metadata = await currentMetadata(connection, id);
       if (!metadata) return;
       state.frame = clampFrame(state.frame, metadata.durationInFrames);
       showFrameNumber();
@@ -283,10 +309,117 @@ function draw(): void {
   });
 }
 
+function togglePlayback(): void {
+  if (state.playback) {
+    stopPlayback();
+    setStatus(`Paused at frame ${String(state.frame)}`);
+  } else {
+    startPlayback();
+  }
+}
+
+function startPlayback(): void {
+  const metadata = state.metadata;
+  if (!state.connection || state.id === undefined || !metadata || state.playback) return;
+  // Called from a click or key press, which is when a browser lets a page start sound.
+  sounds.unlock();
+  const playback = new Playback(
+    {
+      fps: metadata.fps,
+      total: metadata.durationInFrames,
+      everyFrame: view.everyFrame.checked,
+      loop: view.loop.checked,
+    },
+    state.frame,
+    performance.now(),
+  );
+  state.playback = playback;
+  view.play.textContent = 'Pause';
+  view.play.setAttribute('aria-pressed', 'true');
+  queue.run(() => play(playback));
+}
+
+function stopPlayback(): void {
+  if (!state.playback) return;
+  state.playback = undefined;
+  sounds.stop();
+  view.play.textContent = 'Play';
+  view.play.setAttribute('aria-pressed', 'false');
+  saveUrl();
+}
+
+/** Draws the frames `playback` asks for, with their sounds, until it stops. */
+async function play(playback: Playback): Promise<void> {
+  const rate = new FrameRate();
+  try {
+    while (state.playback === playback) {
+      const connection = state.connection;
+      const id = state.id;
+      if (!connection || id === undefined) break;
+      const metadata = await currentMetadata(connection, id);
+      if (!metadata || state.playback !== playback) break;
+      const { options } = playback;
+      if (metadata.fps !== options.fps || metadata.durationInFrames !== options.total) {
+        // New props changed the length or the rate: go on from the same frame.
+        options.fps = metadata.fps;
+        options.total = metadata.durationInFrames;
+        playback.seek(clampFrame(state.frame, metadata.durationInFrames), performance.now());
+      }
+      const step = playback.next(performance.now());
+      if ('end' in step) {
+        state.frame = step.end;
+        stopPlayback();
+        // The last frame, which playback may have skipped.
+        draw();
+        break;
+      }
+      if ('wait' in step) {
+        await delay(step.wait);
+        continue;
+      }
+      const frame = step.draw;
+      const shown = await call(connection, (page) => page.show(id, state.props, frame, {}));
+      if (state.playback !== playback) break;
+      playback.drawn(frame);
+      state.frame = frame;
+      showFrameNumber();
+      showError('');
+      view.stage.dataset.shown = `${id}:${String(frame)}`;
+      rate.add(performance.now());
+      if (options.everyFrame) {
+        sounds.stop();
+      } else {
+        sounds.sync(shown.sounds, frame, options.fps, playback.position(performance.now()));
+      }
+      setStatus(
+        `Playing${options.everyFrame ? ' every frame' : ''} · ${String(rate.value)} fps of ${String(options.fps)}`,
+      );
+    }
+  } catch (error) {
+    if (state.playback === playback) stopPlayback();
+    if (error instanceof PageGone) return;
+    showError(message(error));
+    setStatus('Error');
+  }
+}
+
+view.play.addEventListener('click', togglePlayback);
+view.loop.addEventListener('change', () => {
+  if (state.playback) state.playback.options.loop = view.loop.checked;
+});
+view.everyFrame.addEventListener('change', () => {
+  const playback = state.playback;
+  if (!playback) return;
+  playback.options.everyFrame = view.everyFrame.checked;
+  // The clock starts again from the frame on screen in the other mode.
+  playback.seek(state.frame, performance.now());
+});
+
 view.render.addEventListener('load', () => {
   void connect();
 });
 view.composition.addEventListener('change', () => {
+  stopPlayback();
   selectComposition(view.composition.value, false);
   showFrameNumber();
 });
@@ -319,6 +452,13 @@ document.addEventListener('keydown', (event) => {
     target instanceof HTMLSelectElement ||
     (target instanceof HTMLInputElement && target.type !== 'range')
   ) {
+    return;
+  }
+  if (event.key === ' ') {
+    // A focused button takes Space as its own click.
+    if (target instanceof HTMLButtonElement) return;
+    event.preventDefault();
+    togglePlayback();
     return;
   }
   const move = frameMove(event.key, event.shiftKey, state.metadata?.fps ?? 30);

@@ -137,6 +137,63 @@ describe('startPreview', () => {
     }
   });
 
+  it('plays in real time with sound, and every frame without', async () => {
+    const preview = await startPreview({
+      entry: path.join(examples, 'video-with-title/index.tsx'),
+      port: 0,
+    });
+    const page = await browser.newPage({ width: 1280, height: 800 });
+    const STATUS = `document.getElementById('status').textContent`;
+    const PRESSED = `document.getElementById('play').getAttribute('aria-pressed')`;
+    const FRAME = `Number(document.getElementById('frame-number').value)`;
+    try {
+      await page.goto(`${preview.url}?composition=video-with-title&frame=0`);
+      await waitFor(page, `${SHOWN} === 'video-with-title:0'`);
+
+      await page.evaluate(`document.getElementById('play').click()`);
+      expect(await waitFor(page, `${STATUS}.startsWith('Playing') && ${STATUS}`)).toMatch(
+        /^Playing · \d+ fps of 30$/,
+      );
+      await waitFor(page, `${FRAME} >= 15`);
+      await page.evaluate(
+        `document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))`,
+      );
+      await waitFor(page, `${PRESSED} === 'false'`);
+      expect(await page.evaluate(`document.getElementById('error').textContent`)).toBe('');
+      expect(await page.evaluate(`new URL(location.href).searchParams.get('frame')`)).toBe(
+        String(await page.evaluate(FRAME)),
+      );
+
+      await page.evaluate(`(() => {
+        document.getElementById('every-frame').click();
+        document.getElementById('play').click();
+      })()`);
+      expect(await waitFor(page, `${STATUS}.startsWith('Playing') && ${STATUS}`)).toMatch(
+        /^Playing every frame · \d+ fps of 30$/,
+      );
+      await page.evaluate(`document.getElementById('play').click()`);
+      await waitFor(page, `${PRESSED} === 'false'`);
+
+      // The sound the preview plays for the clip: its track, which the browser seeks in.
+      const shown = (await page.evaluate(
+        `document.getElementById('render').contentWindow.__kadra.show('video-with-title', {}, 10, {})`,
+      )) as { value: { sounds: { src: string }[] } };
+      const src = shown.value.sounds[0]?.src ?? '';
+      const track = `${preview.renderUrl}@sound?src=${encodeURIComponent(src)}`;
+      const whole = await fetch(track);
+      expect(whole.status).toBe(200);
+      expect(whole.headers.get('content-type')).toBe('audio/wav');
+      const bytes = Buffer.from(await whole.arrayBuffer());
+      expect(bytes.toString('ascii', 0, 4)).toBe('RIFF');
+      const part = await fetch(track, { headers: { Range: 'bytes=100-199' } });
+      expect(part.status).toBe(206);
+      expect(Buffer.from(await part.arrayBuffer())).toEqual(bytes.subarray(100, 200));
+    } finally {
+      await page.close();
+      await preview.close();
+    }
+  });
+
   it('reloads the frame when a scene file changes, on the same frame', async () => {
     // Inside the examples, so that the scene finds kadra-video and React.
     const dir = await mkdtemp(path.join(examples, 'fixtures/.preview-'));
@@ -193,6 +250,10 @@ export default defineComposition({
         `${preview.renderUrl}@video?src=${encodeURIComponent('file:///etc/passwd')}&before=1`,
       );
       expect(outside.status).toBe(400);
+      const sound = await fetch(
+        `${preview.renderUrl}@sound?src=${encodeURIComponent('file:///etc/passwd')}`,
+      );
+      expect(sound.status).toBe(400);
     } finally {
       await preview.close();
     }
@@ -247,6 +308,7 @@ export default defineComposition({
         `${render}@fs${path.resolve(examples, '..', '.gitignore')}`,
         `${render}@assets/media/.env`,
         `${render}@video?src=${encodeURIComponent(`${render}.npmrc`)}&before=1`,
+        `${render}@sound?src=${encodeURIComponent(`${render}.npmrc`)}`,
       ]) {
         expect((await fetch(url)).status, url).toBe(404);
       }

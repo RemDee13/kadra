@@ -51,7 +51,7 @@ export default [
 npx kadra preview scenes.tsx
 ```
 
-The command prints an address on `127.0.0.1`. Open it in your browser to step through the frames and edit the props; saving `scenes.tsx` redraws the frame you are on. See [Preview](preview.md).
+The command prints an address on `127.0.0.1`. Open it in your browser to play the scene, step through its frames and edit the props; saving `scenes.tsx` redraws the frame you are on. See [Preview](preview.md).
 
 ## Render it
 

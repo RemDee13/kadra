@@ -29,6 +29,7 @@ import {
 import { FrameServer } from '../video/frame-server.ts';
 import { holdViteEnv } from '../vite-env.ts';
 import { previewPageHtml } from './page-html.ts';
+import { sendSoundTrack, SoundTracks } from './sound-tracks.ts';
 
 export interface PreviewOptions {
   /** The file whose default export is the project's compositions. */
@@ -51,13 +52,18 @@ export interface Preview {
   readonly url: string;
   /** The render page the preview shows its frames on. */
   readonly renderUrl: string;
-  /** Stops the servers and any ffmpeg they started. Safe to call more than once. */
+  /**
+   * Stops the servers and any ffmpeg they started, and removes the sound tracks made for
+   * playback. Safe to call more than once.
+   */
   close(): Promise<void>;
 }
 
 export const DEFAULT_PREVIEW_PORT = 4100;
 const PORT_TRIES = 20;
 const RENDER_SEGMENT = 'render';
+// The preview page asks for the sound of a source here, below the render page.
+const SOUND_SEGMENT = '@sound';
 const UI_FILE = /^[a-z-]+\.js(\.map)?$/;
 // The preview page is plain browser code that tsc builds into dist/preview; dist/node/preview
 // and src/node/preview are both three folders below the package.
@@ -76,6 +82,10 @@ export async function startPreview(options: PreviewOptions): Promise<Preview> {
   const frames = new FrameServer({
     ffmpegPath: options.ffmpegPath,
     ffprobePath: options.ffprobePath,
+  });
+  const sounds = new SoundTracks({
+    ffmpegPath: options.ffmpegPath,
+    probe: (file) => frames.probe(file),
   });
   const http = createHttpServer();
   // The dev server reads NODE_ENV as it serves, so it stays set until the preview closes.
@@ -109,7 +119,7 @@ export async function startPreview(options: PreviewOptions): Promise<Preview> {
     const dev = vite;
     let origin = '';
     http.on('request', (request: IncomingMessage, response: ServerResponse) => {
-      const context = { token, origin, roots, frames, vite: dev, entry };
+      const context = { token, origin, roots, frames, sounds, vite: dev, entry };
       handle(context, request, response).catch((error: unknown) => {
         if (!response.headersSent) {
           response.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -124,14 +134,14 @@ export async function startPreview(options: PreviewOptions): Promise<Preview> {
       url: `${origin}/${token}/`,
       renderUrl: `${origin}${base}`,
       close() {
-        closing ??= Promise.allSettled([dev.close(), frames.close()])
+        closing ??= Promise.allSettled([dev.close(), frames.close(), sounds.close()])
           .then(() => closeHttp(http))
           .finally(releaseEnv);
         return closing;
       },
     };
   } catch (error) {
-    await Promise.allSettled([vite?.close(), frames.close(), closeHttp(http)]);
+    await Promise.allSettled([vite?.close(), frames.close(), sounds.close(), closeHttp(http)]);
     releaseEnv();
     throw error;
   }
@@ -142,6 +152,7 @@ interface Context {
   origin: string;
   roots: AssetRoots;
   frames: FrameServer;
+  sounds: SoundTracks;
   vite: ViteDevServer;
   entry: string;
 }
@@ -200,6 +211,13 @@ async function handle(
   if (isRead && second === VIDEO_SEGMENT && more.length === 0) {
     response.setHeader('Cache-Control', 'no-store');
     await sendVideoFrame(url, context.frames, response, (src) => resolveDevUrl(context, src));
+    return;
+  }
+  if (isRead && second === SOUND_SEGMENT && more.length === 0) {
+    response.setHeader('Cache-Control', 'no-store');
+    await sendSoundTrack(request, url, context.sounds, response, (src) =>
+      resolveDevUrl(context, src),
+    );
     return;
   }
   if (isRead && second === ASSETS_SEGMENT) {

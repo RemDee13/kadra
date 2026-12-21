@@ -13,9 +13,23 @@ It prints an address like `http://127.0.0.1:4100/3f9c…/`. The random part of t
 - A list of the project's compositions, with the size, frame rate and length of the one you picked.
 - The frame, scaled to fit the window. A checkerboard shows through where the scene is transparent.
 - A slider and the frame number and time. The arrow keys step one frame, Shift with an arrow one second, and Home and End go to the first and last frame.
+- *Play*, or Space, to play the composition with its sound; see [Playback](#playback).
 - The props as JSON. Edits apply as you type, and invalid JSON shows an error instead of the frame. The props stay while the browser tab is open; *Reset* goes back to the defaults.
 
 The composition and the frame are in the address, so a reload or a bookmark opens the same frame.
+
+## Playback
+
+*Play* plays from the frame on screen, in real time and with the sound of the scenes' `<Audio>` and `<Video>`. A frame that takes longer to draw than the frame rate allows is skipped, so the picture keeps time with the sound; the status shows how many frames a second the preview draws, next to the composition's rate. *Loop* starts again from the first frame after the last one.
+
+*Every frame* draws each frame in turn instead, slower than real time where a frame takes long to draw, and without sound. Use it to watch an animation that a busy scene would play in jumps.
+
+The slider, the arrow keys and editing the props all work while it plays. Changing the composition, or a reload after a scene changes, stops playback.
+
+The sound comes from the same ffmpeg as in a render. The first time a file plays, the preview writes its sound as a WAV file to a temporary folder, which takes a moment for a long video; the folder goes when the preview stops. Volume and speed follow the scene frame by frame, as in a render, with two differences:
+
+- A sound starts when the frame it starts on is drawn, so up to a frame late, and a volume change follows within a frame.
+- The browser plays speeds from 1/16× to 16× only; a sound at another speed plays silent in the preview.
 
 ## Hot reload
 
@@ -29,7 +43,7 @@ The preview draws each frame with the same readiness rule as a render: it waits 
 
 Some things differ, because the preview runs in your own browser:
 
-- It does not play: you step through frames, and there is no sound.
+- Playback is a preview: in real time it skips the frames it has no time to draw, and its sound may be a frame off. A render draws every frame and places each sound on its frame.
 - Your browser is not the pinned Chrome Headless Shell. Text rendering, system fonts and some CSS can differ slightly; load the fonts a scene uses for the same text in both. For the exact frame, use `kadra still`.
 - Changes to kadra itself need a restart of the preview.
 
