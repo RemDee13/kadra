@@ -36,6 +36,8 @@ jobs:
 
   test:
     name: Tests (${{ matrix.os }}, Node ${{ matrix.node }})
+    # A push to main gets the quick checks only; browser and video tests run on pull requests.
+    if: github.event_name == 'pull_request'
     strategy:
       fail-fast: false
       matrix:
