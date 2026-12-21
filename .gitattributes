@@ -1,0 +1,3 @@
+# Text files keep LF on every system: Windows checkouts would otherwise turn them to CRLF,
+# which changes what tests read from fixtures.
+* text=auto eol=lf

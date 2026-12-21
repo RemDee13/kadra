@@ -45,8 +45,13 @@ jobs:
           - { os: ubuntu-24.04, node: 24 }
           - { os: ubuntu-24.04, node: 26 }
           - { os: macos-15, node: 22 }
+          - { os: windows-2025, node: 24 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 40
+    defaults:
+      run:
+        # The steps are written for bash, which the Windows runners have too.
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,6 +75,8 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
           HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      - if: runner.os == 'Windows'
+        run: choco install ffmpeg --yes --no-progress
       - run: ffmpeg -hide_banner -version | head -n 1
       # Ubuntu 24.04 blocks the unprivileged user namespaces that Chrome's sandbox needs.
       - if: runner.os == 'Linux'
