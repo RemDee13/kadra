@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { devNull, tmpdir } from 'node:os';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -108,6 +108,7 @@ describe('parseGitLog', () => {
 });
 
 describe('a real repository', () => {
+  let dir = '';
   let repo = '';
 
   // Isolated from the developer's git config: no hooks, signing or identity leak in.
@@ -117,7 +118,7 @@ describe('a real repository', () => {
       encoding: 'utf8',
       env: {
         ...process.env,
-        GIT_CONFIG_GLOBAL: devNull,
+        GIT_CONFIG_GLOBAL: join(dir, 'gitconfig'),
         GIT_CONFIG_NOSYSTEM: '1',
         GIT_MERGE_AUTOEDIT: 'no',
         GIT_AUTHOR_NAME: AUTHOR.name,
@@ -134,13 +135,17 @@ describe('a real repository', () => {
     spawnSync(process.execPath, [SCRIPT, ...args], { cwd: repo, encoding: 'utf8' });
 
   beforeEach(() => {
-    repo = mkdtempSync(join(tmpdir(), 'kadra-dco-'));
+    dir = mkdtempSync(join(tmpdir(), 'kadra-dco-'));
+    // An empty file, not the null device, which git on Windows cannot read as a config.
+    writeFileSync(join(dir, 'gitconfig'), '');
+    repo = join(dir, 'repo');
+    mkdirSync(repo);
     git('init', '--quiet', '--initial-branch=main');
     git('commit', '--quiet', '--allow-empty', '--signoff', '-m', 'chore: initial commit');
   });
 
   afterEach(() => {
-    rmSync(repo, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true });
   });
 
   it('passes commits made with --signoff', () => {
