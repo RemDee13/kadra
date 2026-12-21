@@ -7,6 +7,13 @@ import { renderProcesses, runKadra, startKadra } from '../testing/cli.ts';
 import { decodePng, pixelAt } from '../testing/png.ts';
 
 const examples = path.resolve(import.meta.dirname, '../../../../../examples');
+// Windows has no SIGINT to send to a child: kill() ends it at once, so Ctrl+C is not tested.
+const NO_SIGINT = process.platform === 'win32';
+
+/** A regular expression source that matches `text` only, such as a Windows path. */
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 describe('kadra command', () => {
   let out: string;
@@ -73,9 +80,7 @@ describe('kadra command', () => {
     );
     expect(result.code).toBe(0);
     expect(result.stdout).toMatch(
-      new RegExp(
-        `^${output.replaceAll('.', '\\.')}: 20 frames, 1280×720, 30 fps, no sound, in \\d+ s\\n$`,
-      ),
+      new RegExp(`^${escapeRegExp(output)}: 20 frames, 1280×720, 30 fps, no sound, in \\d+ s\\n$`),
     );
     expect(result.stderr).toContain('hello-world: 20/20 frames (100%)');
     expect((await stat(output)).size).toBeGreaterThan(0);
@@ -93,7 +98,7 @@ describe('kadra command', () => {
     });
   });
 
-  it('serves a preview until Ctrl+C', async () => {
+  it.skipIf(NO_SIGINT)('serves a preview until Ctrl+C', async () => {
     const run = startKadra(['preview', 'hello-world/index.tsx', '--port', '0'], examples);
     try {
       await Promise.race([
@@ -114,27 +119,30 @@ describe('kadra command', () => {
     expect(result.stderr).toBe('');
   });
 
-  it('stops on Ctrl+C, deletes the unfinished file and leaves no programs running', async () => {
-    const dir = await mkdtemp(path.join(out, 'stopped-'));
-    const before = new Set(await renderProcesses());
-    const run = startKadra(
-      [
-        'render',
-        'hello-world/index.tsx',
-        'hello-world',
-        path.join(dir, 'stopped.mp4'),
-        '--concurrency',
-        '2',
-      ],
-      examples,
-    );
-    await run.waitForStderr('(10%)');
-    run.child.kill('SIGINT');
-    const result = await run.done;
-    expect(result.code).toBe(130);
-    expect(result.stderr).toMatch(/Stopped\.\n$/);
-    expect(await readdir(dir)).toEqual([]);
-    const left = (await renderProcesses()).filter((pid) => !before.has(pid));
-    expect(left).toEqual([]);
-  });
+  it.skipIf(NO_SIGINT)(
+    'stops on Ctrl+C, deletes the unfinished file and leaves no programs running',
+    async () => {
+      const dir = await mkdtemp(path.join(out, 'stopped-'));
+      const before = new Set(await renderProcesses());
+      const run = startKadra(
+        [
+          'render',
+          'hello-world/index.tsx',
+          'hello-world',
+          path.join(dir, 'stopped.mp4'),
+          '--concurrency',
+          '2',
+        ],
+        examples,
+      );
+      await run.waitForStderr('(10%)');
+      run.child.kill('SIGINT');
+      const result = await run.done;
+      expect(result.code).toBe(130);
+      expect(result.stderr).toMatch(/Stopped\.\n$/);
+      expect(await readdir(dir)).toEqual([]);
+      const left = (await renderProcesses()).filter((pid) => !before.has(pid));
+      expect(left).toEqual([]);
+    },
+  );
 });

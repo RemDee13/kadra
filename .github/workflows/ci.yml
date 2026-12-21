@@ -77,7 +77,7 @@ jobs:
           HOMEBREW_NO_INSTALL_CLEANUP: '1'
       - if: runner.os == 'Windows'
         run: choco install ffmpeg --yes --no-progress
-      - run: ffmpeg -hide_banner -version | head -n 1
+      - run: command -v ffmpeg && ffmpeg -hide_banner -version | head -n 1
       # Ubuntu 24.04 blocks the unprivileged user namespaces that Chrome's sandbox needs.
       - if: runner.os == 'Linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
