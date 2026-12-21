@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - `kadra-video/lottie`: `<Lottie>` plays a Lottie animation from `animationData` or a `src` URL, drawn as SVG by lottie-web on the composition's clock, with `trimStart`, `speed`, `loop` and `fit`. Each frame waits for the animation, its fonts and its images. lottie-web is an optional peer dependency: install it in projects that use `<Lottie>`.
+- `kadra-video/three`: `<ThreeLayer>` draws a three.js scene through react-three-fiber as a full-frame layer, once per frame, after the scene has committed and anything it suspends on has loaded. react-three-fiber's clock is set to the frame's time. three and @react-three/fiber are optional peer dependencies; bundles and the preview use the project's single copy of each.
 
 ## [0.3.0] - 2026-12-22
 

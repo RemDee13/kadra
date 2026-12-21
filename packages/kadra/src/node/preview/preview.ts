@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { realpath } from 'node:fs/promises';
 import {
   createServer as createHttpServer,
@@ -64,6 +65,9 @@ const PORT_TRIES = 20;
 const RENDER_SEGMENT = 'render';
 // The preview page asks for the sound of a source here, below the render page.
 const SOUND_SEGMENT = '@sound';
+// Imported by kadra's optional modules. kadra is served as it is, so Vite would not find
+// them; react-three-fiber needs converting from CommonJS in part.
+const OPTIONAL_DEPENDENCIES = ['three', '@react-three/fiber'];
 const UI_FILE = /^[a-z-]+\.js(\.map)?$/;
 // The preview page is plain browser code that tsc builds into dist/preview; dist/node/preview
 // and src/node/preview are both three folders below the package.
@@ -110,6 +114,7 @@ export async function startPreview(options: PreviewOptions): Promise<Preview> {
           'react/jsx-dev-runtime',
           'react-dom',
           'react-dom/client',
+          ...installed(entry, OPTIONAL_DEPENDENCIES),
         ],
         // One copy of kadra for the scenes and the page that sets their frame.
         exclude: ['kadra-video'],
@@ -233,6 +238,19 @@ async function handle(
       });
     }
     response.end(error instanceof Error ? error.message : undefined);
+  });
+}
+
+/** The packages of `names` that the project of `entry` has installed. */
+function installed(entry: string, names: readonly string[]): string[] {
+  const require = createRequire(entry);
+  return names.filter((name) => {
+    try {
+      require.resolve(name);
+      return true;
+    } catch {
+      return false;
+    }
   });
 }
 

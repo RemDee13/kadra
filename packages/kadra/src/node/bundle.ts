@@ -104,8 +104,9 @@ export function sceneConfig(entry: string): InlineConfig {
     plugins: [entryPlugin(entry)],
     esbuild: { jsx: 'automatic' },
     // The render page and the scenes must share one React and one kadra, or the
-    // scenes would not see the frame the page sets.
-    resolve: { dedupe: ['react', 'react-dom', 'kadra-video'] },
+    // scenes would not see the frame the page sets; and kadra-video/three must draw with
+    // the scenes' own three.js and react-three-fiber.
+    resolve: { dedupe: ['react', 'react-dom', 'kadra-video', 'three', '@react-three/fiber'] },
   };
 }
 
