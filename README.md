@@ -140,7 +140,7 @@ With a `.gif` output, `kadra render` writes a looping GIF with one palette for e
 
 ## Rendered by kadra
 
-Frames from the [examples](examples/README.md). The tests render every example on macOS and Linux and compare its frames with these references.
+Frames from the [examples](examples/README.md). The tests render every example on macOS, Linux and Windows and compare its frames with these references.
 
 <table>
   <tr>
@@ -207,13 +207,11 @@ Frames from the [examples](examples/README.md). The tests render every example o
 - Node.js 22.18 or newer
 - ffmpeg on your `PATH`. kadra runs it as an external process and doesn't bundle it.
 - Chrome Headless Shell, downloaded with `kadra browser install` into your user cache or into the project
-- macOS or Linux. Windows support comes later; the code is written to be cross-platform from the start.
+- macOS, Linux or Windows
 
 On a MacBook Air with an M2 and 8 GB of memory, the 720p examples render at 10 to 15 frames per second with two tabs.
 
-## What's next
-
-- Windows
+## Releases
 
 Each release is in the [changelog](CHANGELOG.md).
 

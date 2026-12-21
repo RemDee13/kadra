@@ -4,6 +4,16 @@ All notable changes to kadra are listed here. Versions 0.x are experimental: a m
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Windows. CI runs every test on Windows Server 2025 with Node 24, the rendered examples included, against their own reference frames.
+
+### Fixed
+
+- On Windows, stopping ffmpeg ended only a launcher such as the shim that Chocolatey or Scoop puts on the `PATH`. ffmpeg kept running and holding its files, and kadra could not remove unfinished outputs and temporary folders. kadra now ends the whole process tree there, and retries removing temporary files for a moment.
+
 ## [0.4.0] - 2026-12-22
 
 ### Added
@@ -97,6 +107,7 @@ The first release, published to reserve the package name.
 - `renderVideo()`: parallel tabs, H.264, ProRes 422 HQ, ProRes 4444, VP9 and PNG sequences, alpha, a sample-accurate audio mix with per-frame volume, progress, ranges and cancellation.
 - The `kadra` command: `render`, `still`, `compositions` and `browser install`.
 
+[Unreleased]: https://github.com/RemDee13/kadra/compare/v0.4.0...HEAD
 [0.4.0]: https://github.com/RemDee13/kadra/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/RemDee13/kadra/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/RemDee13/kadra/compare/v0.2.1...v0.2.2
