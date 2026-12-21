@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rename } from 'node:fs/promises';
 import { availableParallelism, tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Page } from './browser/page.ts';
@@ -29,6 +29,7 @@ import {
 } from './render/site-page.ts';
 import { soundClips } from './render/sound-clips.ts';
 import { runTool } from './video/tools.ts';
+import { removePath } from './remove.ts';
 
 export type { Codec } from './render/encoder.ts';
 
@@ -261,7 +262,7 @@ export async function renderVideo(options: RenderVideoOptions): Promise<RenderVi
       // Closing the tabs first fails any frame still waiting in Chrome.
       await Promise.all(pages.map((page) => page.close().catch(() => undefined)));
       if (!succeeded) await sink?.abort().catch(() => undefined);
-      await Promise.all(temporary.map((file) => rm(file, { recursive: true, force: true })));
+      await Promise.all(temporary.map(removePath));
     }
   });
 }

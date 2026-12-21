@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess, type StdioOptions } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess, type StdioOptions } from 'node:child_process';
 import { finished } from 'node:stream/promises';
 
 export interface ExitStatus {
@@ -71,10 +71,11 @@ export async function startProcess(
     },
     async stop(graceMs = 5_000) {
       if (hasExited) return exited;
-      child.kill('SIGTERM');
+      const ended = endProcess(child, pid);
       const timer = setTimeout(() => child.kill('SIGKILL'), graceMs);
       try {
-        return await exited;
+        const [status] = await Promise.all([exited, ended]);
+        return status;
       } finally {
         clearTimeout(timer);
       }
@@ -88,9 +89,39 @@ function installExitHook(): void {
   if (exitHookInstalled) return;
   exitHookInstalled = true;
   process.once('exit', () => {
-    for (const child of running) child.kill('SIGKILL');
+    for (const child of running) {
+      if (process.platform === 'win32' && child.pid !== undefined) {
+        spawnSync('taskkill', taskkillArgs(child.pid), { stdio: 'ignore', windowsHide: true });
+      } else {
+        child.kill('SIGKILL');
+      }
+    }
   });
 }
+
+/**
+ * Asks `child` to exit. Windows has no SIGTERM, and stopping a launcher there, such as the
+ * shim that Chocolatey or Scoop puts on the PATH for ffmpeg, would leave the program it
+ * started running and holding its files; so on Windows the whole tree ends at once.
+ */
+async function endProcess(child: ChildProcess, pid: number): Promise<void> {
+  if (process.platform !== 'win32') {
+    child.kill('SIGTERM');
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    const killer = spawn('taskkill', taskkillArgs(pid), { stdio: 'ignore', windowsHide: true });
+    killer.once('error', () => {
+      child.kill();
+      resolve();
+    });
+    killer.once('exit', () => {
+      resolve();
+    });
+  });
+}
+
+const taskkillArgs = (pid: number): string[] => ['/pid', String(pid), '/t', '/f'];
 
 export interface Finished extends ExitStatus {
   readonly stdout: Buffer;
