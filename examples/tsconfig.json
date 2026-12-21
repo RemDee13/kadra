@@ -8,7 +8,8 @@
     "paths": {
       "kadra-video": ["../packages/kadra/src/index.ts"],
       "kadra-video/node": ["../packages/kadra/src/node/index.ts"],
-      "kadra-video/lottie": ["../packages/kadra/src/lottie/index.ts"]
+      "kadra-video/lottie": ["../packages/kadra/src/lottie/index.ts"],
+      "kadra-video/three": ["../packages/kadra/src/three/index.ts"]
     }
   },
   // With kadra's own declarations of untyped modules it imports.

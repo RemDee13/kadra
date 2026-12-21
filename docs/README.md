@@ -9,6 +9,7 @@ kadra makes videos from React components: headless Chrome draws every frame, and
 - [Captions](captions.md): `parseCaptions` for SRT and WebVTT, and `useCaption`, word by word.
 - [Images, fonts, video and sound](media.md): `Image`, `useFonts`, `Video`, `Audio`, and where their files come from.
 - [Lottie](lottie.md): `<Lottie>` from `kadra-video/lottie`, for animations from After Effects and Lottie editors.
+- [3D](three.md): `<ThreeLayer>` from `kadra-video/three`, with three.js and react-three-fiber.
 - [When a frame is ready](readiness.md): what kadra waits for before it captures a frame, and `useHold`.
 - [Rendering from Node](rendering.md): `bundle`, `renderStill`, `renderVideo`, codecs, alpha and the browser.
 - [The `kadra` command](cli.md): every command and option.
