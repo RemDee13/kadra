@@ -1,5 +1,5 @@
 import type { ServerResponse, IncomingMessage } from 'node:http';
-import { mkdtemp, rename, rm, stat } from 'node:fs/promises';
+import { mkdtemp, realpath, rename, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { finished } from 'node:stream/promises';
@@ -118,7 +118,10 @@ export class SoundTracks {
     this.#checkOpen();
     const { hasAudio, audioChannels } = await this.#probe(file);
     if (!hasAudio) return undefined;
-    this.#dir ??= mkdtemp(path.join(tmpdir(), 'kadra-preview-sound-'));
+    // Served tracks open through no link, and macOS keeps temporary folders behind one.
+    this.#dir ??= mkdtemp(path.join(tmpdir(), 'kadra-preview-sound-')).then((made) =>
+      realpath(made),
+    );
     const dir = await this.#dir;
     this.#count += 1;
     const output = path.join(dir, `${String(this.#count)}.wav`);

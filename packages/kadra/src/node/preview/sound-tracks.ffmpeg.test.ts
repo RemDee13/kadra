@@ -73,6 +73,10 @@ describe('SoundTracks', () => {
   it('plays mono at full level on both channels, at the render rate', async () => {
     const track = await tracks.track(await served('mono.wav'));
     if (!track) throw new Error('No track');
+    // The preview sends a track as a served file, which opens through no link.
+    const opened = await track.open();
+    expect(opened).toBeDefined();
+    await opened?.handle.close();
     const { channels, rate, samples } = readWav(await readFile(track.path));
     expect(channels).toBe(2);
     expect(rate).toBe(48_000);
