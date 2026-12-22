@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
-import { pipeline } from 'node:stream';
-import { resolveFileInRoot, type ServedFile } from './files.ts';
+import { pipeline } from 'node:stream/promises';
+import { resolveFileInRoot, type OpenedFile, type ServedFile } from './files.ts';
 import type { DecodedFrame } from './video/decoder.ts';
 import type { MediaInput } from './video/tools.ts';
 
@@ -237,7 +237,10 @@ export async function answerSiteRequest(
   await sendFile(request, response, file, { revalidate: options.revalidate });
 }
 
-/** Sends a file, or the byte range the request asks for; 404 without one. */
+/**
+ * Sends a file, or the byte range the request asks for; 404 without one. Done once the
+ * file is closed again, whether the client got all of it or hung up.
+ */
 export async function sendFile(
   request: IncomingMessage,
   response: ServerResponse,
@@ -249,26 +252,38 @@ export async function sendFile(
     response.writeHead(404).end();
     return;
   }
-  const { handle, size } = opened;
-  const modified = new Date(Math.floor(opened.modified / 1000) * 1000);
+  // Closed here whatever happens: Node 26 ends the process when it collects a file that
+  // was left open.
+  try {
+    await sendOpened(request, response, file.path, opened, options.revalidate === true);
+  } finally {
+    await opened.handle.close();
+  }
+}
+
+async function sendOpened(
+  request: IncomingMessage,
+  response: ServerResponse,
+  name: string,
+  { handle, size, modified: modifiedMs }: OpenedFile,
+  revalidate: boolean,
+): Promise<void> {
+  const modified = new Date(Math.floor(modifiedMs / 1000) * 1000);
   const headers = {
     'Accept-Ranges': 'bytes',
-    'Content-Type':
-      CONTENT_TYPES[path.extname(file.path).toLowerCase()] ?? 'application/octet-stream',
-    ...(options.revalidate === true ? { 'Last-Modified': modified.toUTCString() } : {}),
+    'Content-Type': CONTENT_TYPES[path.extname(name).toLowerCase()] ?? 'application/octet-stream',
+    ...(revalidate ? { 'Last-Modified': modified.toUTCString() } : {}),
   };
   // A range request gets the bytes: a 304 would leave the browser without them.
-  if (options.revalidate === true && request.headers.range === undefined) {
+  if (revalidate && request.headers.range === undefined) {
     const since = Date.parse(request.headers['if-modified-since'] ?? '');
     if (!Number.isNaN(since) && modified.getTime() <= since) {
-      await handle.close();
       response.writeHead(304, headers).end();
       return;
     }
   }
   const range = parseRange(request.headers.range, size);
   if (range === 'unsatisfiable') {
-    await handle.close();
     response.writeHead(416, { ...headers, 'Content-Range': `bytes */${String(size)}` }).end();
     return;
   }
@@ -279,12 +294,13 @@ export async function sendFile(
     ...(range ? { 'Content-Range': `bytes ${String(start)}-${String(end)}/${String(size)}` } : {}),
   });
   if (request.method === 'HEAD' || size === 0) {
-    await handle.close();
     response.end();
     return;
   }
   // Reads the file that was opened and checked, not whatever its path leads to by now.
-  pipeline(handle.createReadStream({ start, end }), response, () => undefined);
+  // It fails when the client hangs up, which ends the response and needs no answer. For
+  // one that already has, Node 26 fails without touching the file's stream.
+  await pipeline(handle.createReadStream({ start, end }), response).catch(() => undefined);
 }
 
 /** The file behind a path below the token: a bundle file or one in an asset root. */

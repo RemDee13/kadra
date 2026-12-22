@@ -1,13 +1,15 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
-import { get } from 'node:http';
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { createServer, get, request as httpRequest, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { fileAt } from './files.ts';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { fileAt, type OpenedFile, type ServedFile } from './files.ts';
 import {
   ASSETS_SEGMENT,
   hasPlainPath,
   parseRange,
+  sendFile,
   siteSegments,
   SOUND_SEGMENT,
   startServer,
@@ -86,6 +88,118 @@ describe('siteSegments', () => {
     }
     for (const src of ['', '../a.mp4', 'a/%2e%2e/b', 'a\\b', '%E0%A4%A']) {
       expect(siteSegments(src), src).toBeUndefined();
+    }
+  });
+});
+
+describe('sendFile', () => {
+  // More than the socket buffers hold, so a client can leave in the middle.
+  const SIZE = 16 * 1024 * 1024;
+  let dir: string;
+  let file: ServedFile;
+  let opened: OpenedFile[];
+
+  beforeAll(async () => {
+    dir = await realpath(await mkdtemp(path.join(tmpdir(), 'kadra-send-')));
+    await writeFile(path.join(dir, 'clip.mp4'), Buffer.alloc(SIZE, 1));
+    const served = await fileAt(path.join(dir, 'clip.mp4'));
+    if (!served) throw new Error('No test file');
+    file = {
+      path: served.path,
+      open: async () => {
+        const result = await served.open();
+        if (result) opened.push(result);
+        return result;
+      },
+    };
+  });
+
+  beforeEach(() => {
+    opened = [];
+  });
+
+  afterAll(() => rm(dir, { recursive: true, force: true }));
+
+  /**
+   * Answers one request with `sendFile()`, once `ready` is done, and waits for it to end.
+   * `leave` says when the client hangs up; without it, the client reads to the end.
+   */
+  const send = async (
+    options: {
+      method?: string;
+      headers?: Record<string, string>;
+      ready?: (response: ServerResponse) => Promise<unknown>;
+      leave?: 'before the answer' | 'in the middle';
+    } = {},
+  ) => {
+    const answered = Promise.withResolvers<undefined>();
+    const server = createServer((request, response) => {
+      const answer = async () => {
+        await options.ready?.(response);
+        await sendFile(request, response, file, { revalidate: true });
+      };
+      answer().then(() => {
+        answered.resolve(undefined);
+      }, answered.reject);
+      if (options.leave === 'before the answer') client.destroy();
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    const { method = 'GET', headers = {} } = options;
+    let received = 0;
+    const client = httpRequest({ host: '127.0.0.1', port, method, headers, agent: false });
+    const done = new Promise<void>((resolve) => client.once('close', resolve));
+    client.on('error', () => undefined);
+    client.on('response', (response) => {
+      response.on('error', () => undefined);
+      response.on('data', (chunk: Buffer) => {
+        received += chunk.length;
+        if (options.leave === 'in the middle') client.destroy();
+      });
+    });
+    client.end();
+    try {
+      await Promise.all([answered.promise, done]);
+    } finally {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
+    return received;
+  };
+
+  /** Node ends the process when it collects a file left open, so none may be. */
+  const expectClosed = () => {
+    expect(opened.map(({ handle }) => handle.fd)).toEqual([-1]);
+  };
+
+  it('closes the file once it is sent', async () => {
+    expect(await send()).toBe(SIZE);
+    expectClosed();
+  });
+
+  it('closes the file for a client that left before the answer', async () => {
+    await send({
+      leave: 'before the answer',
+      ready: (response) => new Promise((resolve) => response.once('close', resolve)),
+    });
+    expectClosed();
+  });
+
+  it('closes the file for a client that leaves in the middle', async () => {
+    expect(await send({ leave: 'in the middle' })).toBeLessThan(SIZE);
+    expectClosed();
+  });
+
+  it('closes the file behind an answer without a body', async () => {
+    const modified = new Date(Date.now() + 60_000).toUTCString();
+    for (const request of [
+      { method: 'HEAD' },
+      { headers: { 'If-Modified-Since': modified } },
+      { headers: { Range: `bytes=${String(SIZE)}-` } },
+    ]) {
+      opened = [];
+      expect(await send(request)).toBe(0);
+      expectClosed();
     }
   });
 });
