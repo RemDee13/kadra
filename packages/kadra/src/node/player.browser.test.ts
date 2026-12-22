@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createServer, type Server as HttpServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -35,17 +36,18 @@ function waitFor(page: Page, expression: string, timeoutMs = 20_000): Promise<un
   );
 }
 
-/** A page that plays `composition` of the site under /kadra/ in a 256×128 box. */
-function hostPage(composition: string, media: string): string {
+/** A page that plays `composition` of the site under `src` in a 256×128 box. */
+function hostPage(composition: string, media: string, scheme: string, src: string): string {
   return `<!doctype html>
 <html>
+  <head><meta name="color-scheme" content="${scheme}"></head>
   <body style="margin: 0; background: #ff00ff">
     <div id="box" style="width: 256px; height: 128px"></div>
     <script type="module">
       import { createPlayer } from './player/create-player.js';
       window.events = [];
       window.player = createPlayer(document.getElementById('box'), {
-        src: './kadra/',
+        src: ${JSON.stringify(src)},
         composition: ${JSON.stringify(composition)},
         media: ${JSON.stringify(media)},
         onReady: (list) => events.push({ ready: list.map((item) => item.id) }),
@@ -57,6 +59,14 @@ function hostPage(composition: string, media: string): string {
     </script>
   </body>
 </html>`;
+}
+
+/** A policy as strict as the render page allows: its own files and its inline script. */
+function strictPolicy(html: string): string {
+  const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+    ([, text = '']) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`,
+  );
+  return `script-src 'self' ${hashes.join(' ')}`;
 }
 
 /** The number the counter's bars show in a screenshot of the host page. */
@@ -121,13 +131,30 @@ describe('kadra-video/player', () => {
         const composition = url.searchParams.get('composition') ?? 'counter';
         const media = url.searchParams.get('media') ?? 'browser';
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        response.end(hostPage(composition, media));
+        const scheme = url.searchParams.get('scheme') ?? 'light';
+        const src = url.searchParams.get('src') ?? './kadra/';
+        response.end(hostPage(composition, media, scheme, src));
         return;
       }
       if (url.pathname.startsWith('/player/')) {
         void resolveFileInRoot(playerDir, [url.pathname.slice('/player/'.length)]).then((file) =>
           sendFile(request, response, file),
         );
+        return;
+      }
+      // The same site under a strict policy, with its script gone.
+      if (url.pathname === '/broken/') {
+        void readFile(path.join(site.dir, 'index.html'), 'utf8').then((html) => {
+          response.writeHead(200, {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Security-Policy': strictPolicy(html),
+          });
+          response.end(html);
+        });
+        return;
+      }
+      if (url.pathname.startsWith('/broken/')) {
+        response.writeHead(404).end();
         return;
       }
       handler(request, response);
@@ -163,7 +190,7 @@ describe('kadra-video/player', () => {
     const page = await open('counter');
     try {
       expect(await page.evaluate(`events.find((event) => 'ready' in event)`)).toEqual({
-        ready: ['counter', 'clip'],
+        ready: ['counter', 'clip', 'clear'],
       });
       expect(await page.evaluate(`player.metadata`)).toEqual({
         width: 128,
@@ -242,6 +269,33 @@ describe('kadra-video/player', () => {
       await page.close();
     }
   });
+
+  it('says at once when the script of the page does not load, under a strict policy', async () => {
+    const page = await browser.newPage({ width: 256, height: 128 });
+    try {
+      await page.goto(`${origin}/?src=./broken/`);
+      // Without the reason from the page, the player gives up after 30 s.
+      const error = await waitFor(page, `events.find((event) => event.error)?.error`, 10_000);
+      expect(error).toContain('Could not load entry.js');
+    } finally {
+      await page.close();
+    }
+  });
+
+  for (const scheme of ['light', 'dark']) {
+    it(`leaves transparent scenes clear on a page with a ${scheme} color scheme`, async () => {
+      const page = await browser.newPage({ width: 256, height: 128 });
+      try {
+        await page.goto(`${origin}/?composition=clear&scheme=${scheme}`);
+        await waitFor(page, `${LAST_FRAME} === 0`);
+        const image = decodePng(await page.screenshot());
+        const middle = (64 * image.width + 128) * 4;
+        expect([...image.rgba.subarray(middle, middle + 3)]).toEqual([255, 0, 255]);
+      } finally {
+        await page.close();
+      }
+    });
+  }
 
   it('serves the page only to frames of its own origin by default', async () => {
     const response = await fetch(`${origin}/kadra/`);

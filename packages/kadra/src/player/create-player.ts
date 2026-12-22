@@ -133,8 +133,9 @@ export function createPlayer(container: HTMLElement, options: PlayerOptions): Pl
     // The page's own events go to the page; the frame only shows.
     'pointer-events: none',
     'visibility: hidden',
-    // A dark color scheme on the page would paint the frame white under transparent scenes.
-    'color-scheme: normal',
+    // The scheme of the render page. With another one, such as `normal` on a page whose
+    // <meta name="color-scheme"> is dark, the frame is white under transparent scenes.
+    'color-scheme: light',
   ].join('; ');
   box.append(frameElement);
   container.append(box);

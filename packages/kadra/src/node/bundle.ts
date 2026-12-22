@@ -218,9 +218,17 @@ function renderPageHtml(css: readonly string[]): string {
   const links = css
     .map((file) => `<link rel="stylesheet" href="./${encodeURI(file)}">`)
     .join('\n    ');
+  // A listener and not an `onerror` attribute: a Content Security Policy can allow an inline
+  // script by its hash, but blocks attributes. A failed load does not bubble, hence `true`.
   return renderPageShell(
     links,
-    `<script type="module" src="./${ENTRY_FILE}" onerror="window.__kadraStartupError ??= 'Could not load ${ENTRY_FILE}'"></script>`,
+    `<script>
+      addEventListener('error', ({ target }) => {
+        if (target.getAttribute?.('src') !== './${ENTRY_FILE}') return;
+        window.__kadraStartupError ??= 'Could not load ${ENTRY_FILE}';
+      }, true);
+    </script>
+    <script type="module" src="./${ENTRY_FILE}"></script>`,
   );
 }
 

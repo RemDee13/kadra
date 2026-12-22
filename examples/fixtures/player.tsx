@@ -29,6 +29,11 @@ function Clip({ name }: { name: string }) {
   );
 }
 
+/** Nothing at all: the page behind the player shows through. */
+function Clear() {
+  return <Layer />;
+}
+
 const size = { width: 128, height: 64, fps: 30, durationInFrames: 30 };
 
 export default [
@@ -39,4 +44,5 @@ export default [
     defaultProps: { name: 'counter.webm' },
     metadata: size,
   }),
+  defineComposition({ id: 'clear', component: Clear, defaultProps: {}, metadata: size }),
 ];
