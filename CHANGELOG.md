@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - A browser that hung up before a file was answered left that file open on Node 26, which ends the whole process once it collects such a file. It could stop a server that uses `createSiteHandler()`, `kadra preview` or a render. Files are now closed whatever happens to the request.
+- On Windows, a render of a project whose path holds a short name, such as `C:\Users\RUNNER~1`, could fail with `useFrame() must be used inside a kadra composition`: depending on timing, the bundle held kadra twice. Short names are now written out before the build.
 
 ## [0.7.0] - 2026-12-22
 
