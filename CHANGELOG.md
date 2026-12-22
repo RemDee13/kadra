@@ -4,6 +4,12 @@ All notable changes to kadra are listed here. Versions 0.x are experimental: a m
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- The npm package now holds the text of its license, Apache-2.0.
+
 ## [0.7.1] - 2026-12-23
 
 ### Fixed
