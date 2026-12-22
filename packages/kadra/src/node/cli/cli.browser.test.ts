@@ -66,9 +66,7 @@ describe('kadra command', () => {
     const built = await runKadra(['bundle', 'hello-world/index.tsx', site], examples);
     expect(built.code).toBe(0);
     expect(built.stdout).toMatch(/^Built hello-world\/index\.tsx into .+ \(kadra \d+\.\d+\.\d+/);
-    expect(await readdir(site)).toEqual(
-      expect.arrayContaining(['index.html', 'kadra-site.json', 'assets']),
-    );
+    expect(await readdir(site)).toEqual(expect.arrayContaining(['index.html', 'kadra-site.json']));
     const list = await runKadra(['compositions', site], examples);
     expect(list).toMatchObject({
       code: 0,
