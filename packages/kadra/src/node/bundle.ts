@@ -1,4 +1,4 @@
-import { mkdtemp, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, realpath, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { build, normalizePath, type InlineConfig, type Plugin } from 'vite';
@@ -124,7 +124,19 @@ export async function checkEntry(file: string): Promise<string> {
   // Vite would report a missing entry as an import it cannot resolve.
   const found = await stat(entry).catch(() => undefined);
   if (!found?.isFile()) throw new Error(`No project entry file at ${entry}`);
-  return entry;
+  return path.join(await fullNames(path.dirname(entry)), path.basename(entry));
+}
+
+/**
+ * On Windows, `dir` with short names such as `RUNNER~1` written out. Vite keeps them until
+ * a command it runs in the background ends, and writes them out from then on: a build in
+ * which that happens would hold kadra twice, and its scenes would not see their frame.
+ * A network drive keeps its letter, as it does in Vite.
+ */
+async function fullNames(dir: string): Promise<string> {
+  if (process.platform !== 'win32') return dir;
+  const real = await realpath(dir).catch(() => dir);
+  return real.startsWith('\\\\') ? dir : real;
 }
 
 /** The Vite settings that the render bundle and the preview share, so both draw alike. */

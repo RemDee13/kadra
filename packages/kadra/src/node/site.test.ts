@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer, get, type Server as HttpServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,7 +11,7 @@ let dir: string;
 let version: string;
 
 beforeAll(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), 'kadra-site-test-'));
+  dir = await realpath(await mkdtemp(path.join(tmpdir(), 'kadra-site-test-')));
   version = await kadraVersion();
 });
 
