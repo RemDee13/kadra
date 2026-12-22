@@ -1,6 +1,6 @@
 {
   "name": "kadra-video",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Write video as React components: headless Chrome draws every frame and ffmpeg encodes it. Scenes with transitions, captions, alpha and GIF output, rendered on your own machine.",
   "license": "Apache-2.0",
   "author": "Anton Pavlov",

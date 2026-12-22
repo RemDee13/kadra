@@ -4,6 +4,18 @@ All notable changes to kadra are listed here. Versions 0.x are experimental: a m
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-22
+
+### Added
+
+- `kadra-video/player`: `createPlayer()` and the React `<Player>` play a composition inside your own web app, with sound, scaled to fit their element. They take props, seek, play, pause, loop and report each frame, and bring no controls of their own. The site's page runs in an `<iframe>`, driven through a `MessagePort`, so the site may be on another origin. With `media: 'browser'`, the default, the browser plays video and sound files itself, and a paused frame is the exact frame of a render. With `media: 'server'`, ffmpeg decodes every frame and sound as in `kadra preview`.
+- `buildSite()` and `kadra bundle <entry> <folder>` build a project once into a folder. `serveSite()`, and `kadra render`, `still` and `compositions` given the folder in place of the entry, render from it without Vite. A site renders only with the kadra version that built it.
+- `createSiteHandler()` serves a built site, its asset roots, video frames and sound tracks from your own Node server, Express or Connect, under a `basePath`, for the player. It does no access control, so mount it behind your own. Pages from other origins may show the site in a frame only when `frameAncestors` names them.
+
+### Changed
+
+- The page asks for `@video` and `@sound` with the path of the file below the site, such as `@assets/footage/clip.mp4`, instead of its full URL, so a site works behind a proxy and under any path. A full URL is refused there, even one of the site itself.
+
 ## [0.6.0] - 2026-12-22
 
 ### Added
@@ -113,6 +125,7 @@ The first release, published to reserve the package name.
 - `renderVideo()`: parallel tabs, H.264, ProRes 422 HQ, ProRes 4444, VP9 and PNG sequences, alpha, a sample-accurate audio mix with per-frame volume, progress, ranges and cancellation.
 - The `kadra` command: `render`, `still`, `compositions` and `browser install`.
 
+[0.7.0]: https://github.com/RemDee13/kadra/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/RemDee13/kadra/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/RemDee13/kadra/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/RemDee13/kadra/compare/v0.3.0...v0.4.0
