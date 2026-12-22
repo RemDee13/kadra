@@ -121,12 +121,18 @@ describe('parseCommand', () => {
       kind: 'browser-install',
       project: true,
     });
+    expect(parseCommand(['bundle', 'a.tsx', 'site'])).toEqual({
+      kind: 'bundle',
+      entry: 'a.tsx',
+      outDir: 'site',
+    });
+    expect(parseCommand(['bundle', '--help'])).toEqual({ kind: 'help', topic: 'bundle' });
   });
 
   it('explains mistakes', () => {
     fails(
       ['draw'],
-      'Unknown command "draw"; kadra has render, still, preview, compositions, browser',
+      'Unknown command "draw"; kadra has render, still, preview, compositions, bundle, browser',
     );
     fails(
       ['render', 'a.tsx', 'intro'],
@@ -155,5 +161,6 @@ describe('parseCommand', () => {
     );
     fails(['preview', 'a.tsx', '--chrome', 'x'], "Unknown option '--chrome'");
     fails(['browser', 'remove'], 'kadra browser knows only "install", got "remove"');
+    fails(['bundle', 'a.tsx'], 'kadra bundle takes <entry> <folder>, got 1 argument');
   });
 });

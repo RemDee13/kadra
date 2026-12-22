@@ -17,7 +17,7 @@ export {
   type NewPageOptions,
 } from './browser/launch.ts';
 export type { Page, PageSize, ScreenshotOptions } from './browser/page.ts';
-export { bundle, type BundleOptions, type Site } from './bundle.ts';
+export { bundle, type BundleOptions, type Site, type SiteServeOptions } from './bundle.ts';
 export {
   DEFAULT_PREVIEW_PORT,
   startPreview,
@@ -42,3 +42,13 @@ export {
 } from './render-video.ts';
 export type { FrameSound } from './render/site-page.ts';
 export type { AssetRoots } from './server.ts';
+export {
+  buildSite,
+  createSiteHandler,
+  serveSite,
+  type BuildSiteOptions,
+  type BuiltSite,
+  type ServeSiteOptions,
+  type SiteHandler,
+  type SiteHandlerOptions,
+} from './site.ts';

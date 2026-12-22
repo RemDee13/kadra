@@ -23,14 +23,17 @@ import {
   decodeSegments,
   hasPlainPath,
   sendFile,
+  sendSoundTrack,
   sendVideoFrame,
+  siteSegments,
+  SOUND_SEGMENT,
   VIDEO_SEGMENT,
   type AssetRoots,
 } from '../server.ts';
+import { SoundTracks } from '../sound-tracks.ts';
 import { FrameServer } from '../video/frame-server.ts';
 import { holdViteEnv } from '../vite-env.ts';
 import { previewPageHtml } from './page-html.ts';
-import { sendSoundTrack, SoundTracks } from './sound-tracks.ts';
 
 export interface PreviewOptions {
   /** The file whose default export is the project's compositions. */
@@ -63,8 +66,6 @@ export interface Preview {
 export const DEFAULT_PREVIEW_PORT = 4100;
 const PORT_TRIES = 20;
 const RENDER_SEGMENT = 'render';
-// The preview page asks for the sound of a source here, below the render page.
-const SOUND_SEGMENT = '@sound';
 // Imported by kadra's optional modules. kadra is served as it is, so Vite would not find
 // them; react-three-fiber needs converting from CommonJS in part.
 const OPTIONAL_DEPENDENCIES = ['three', '@react-three/fiber'];
@@ -215,13 +216,13 @@ async function handle(
   }
   if (isRead && second === VIDEO_SEGMENT && more.length === 0) {
     response.setHeader('Cache-Control', 'no-store');
-    await sendVideoFrame(url, context.frames, response, (src) => resolveDevUrl(context, src));
+    await sendVideoFrame(url, context.frames, response, (src) => resolveDevSource(context, src));
     return;
   }
   if (isRead && second === SOUND_SEGMENT && more.length === 0) {
     response.setHeader('Cache-Control', 'no-store');
     await sendSoundTrack(request, url, context.sounds, response, (src) =>
-      resolveDevUrl(context, src),
+      resolveDevSource(context, src),
     );
     return;
   }
@@ -284,23 +285,15 @@ function resolveAsset(roots: AssetRoots, rest: readonly string[]) {
 }
 
 /**
- * The file behind a URL of the render page: a file of an asset root, or one that Vite
+ * The file behind a path below the render page: a file of an asset root, or one that Vite
  * serves, which it allows only inside the project and its workspace.
  */
-async function resolveDevUrl(
+async function resolveDevSource(
   context: Context,
   src: string,
 ): Promise<ServedFile | 'foreign' | undefined> {
-  let source: URL;
-  try {
-    source = new URL(src);
-  } catch {
-    return 'foreign';
-  }
-  const segments = source.origin === context.origin ? decodeSegments(source.pathname) : undefined;
-  if (segments?.[0] !== context.token || segments[1] !== RENDER_SEGMENT) return 'foreign';
-  if (!hasPlainPath(src)) return undefined;
-  const rest = segments.slice(2);
+  const rest = siteSegments(src);
+  if (rest === 'foreign' || rest === undefined) return rest;
   if (rest[0] === ASSETS_SEGMENT) return resolveAsset(context.roots, rest.slice(1));
   if (rest.length === 0 || rest.some((s) => s === '' || s === '.' || s === '..')) {
     return undefined;

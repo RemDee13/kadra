@@ -3,13 +3,17 @@ import { get } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { fileAt } from './files.ts';
 import {
   ASSETS_SEGMENT,
   hasPlainPath,
   parseRange,
+  siteSegments,
+  SOUND_SEGMENT,
   startServer,
   VIDEO_SEGMENT,
   type Server,
+  type SoundTrackSource,
   type VideoFrames,
 } from './server.ts';
 import { inputPath } from './video/tools.ts';
@@ -65,6 +69,27 @@ describe('hasPlainPath', () => {
   });
 });
 
+describe('siteSegments', () => {
+  it('reads a path relative to the site', () => {
+    expect(siteSegments('assets/entry.js')).toEqual(['assets', 'entry.js']);
+    expect(siteSegments('@assets/media/day%201/clip.mp4?x#y')).toEqual([
+      '@assets',
+      'media',
+      'day 1',
+      'clip.mp4',
+    ]);
+  });
+
+  it('calls absolute URLs foreign and refuses paths that would fold', () => {
+    for (const src of ['https://example.com/a.mp4', 'file:///etc/hosts', '/a.mp4', '//x/a']) {
+      expect(siteSegments(src), src).toBe('foreign');
+    }
+    for (const src of ['', '../a.mp4', 'a/%2e%2e/b', 'a\\b', '%E0%A4%A']) {
+      expect(siteSegments(src), src).toBeUndefined();
+    }
+  });
+});
+
 const decoded: { file: string; before: number }[] = [];
 const videoFrames: VideoFrames = {
   frame(file, before) {
@@ -77,6 +102,10 @@ const videoFrames: VideoFrames = {
       data: Buffer.from([1, 2, 3, 4, 5, 6, 7, 8]),
     });
   },
+};
+
+const soundTracks: SoundTrackSource = {
+  track: (file) => (file.path.endsWith('.cube') ? fileAt(file.path) : Promise.resolve(undefined)),
 };
 
 describe('startServer', () => {
@@ -102,6 +131,7 @@ describe('startServer', () => {
       siteDir: path.join(dir, 'site'),
       assetRoots: { media: path.join(dir, 'media') },
       videoFrames,
+      soundTracks,
     });
   });
 
@@ -110,8 +140,9 @@ describe('startServer', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  const asset = (rel: string) =>
-    `${server.url}${ASSETS_SEGMENT}/media/${rel.split('/').map(encodeURIComponent).join('/')}`;
+  const assetPath = (rel: string) =>
+    `${ASSETS_SEGMENT}/media/${rel.split('/').map(encodeURIComponent).join('/')}`;
+  const asset = (rel: string) => `${server.url}${assetPath(rel)}`;
 
   /** Sends `target` as written; fetch would fold `..` and `\\` before sending it. */
   const rawGet = (target: string) =>
@@ -232,7 +263,7 @@ describe('startServer', () => {
 
     it('decodes a served file and answers raw RGBA with its size', async () => {
       decoded.length = 0;
-      const response = await fetch(frameUrl(asset('clips/клип 1.cube'), 0.25));
+      const response = await fetch(frameUrl(assetPath('clips/клип 1.cube'), 0.25));
       expect(response.status).toBe(200);
       expect(response.headers.get('x-kadra-width')).toBe('2');
       expect(response.headers.get('x-kadra-height')).toBe('1');
@@ -244,15 +275,18 @@ describe('startServer', () => {
     });
 
     it('decodes bundle files too', async () => {
-      const response = await fetch(frameUrl(`${server.url}assets/entry.js`, 1));
+      const response = await fetch(frameUrl('assets/entry.js', 1));
       expect(response.status).toBe(200);
     });
 
-    it('decodes only files this server serves', async () => {
+    it('decodes only files this server serves, named relative to the site', async () => {
       const origin = new URL(server.url).origin;
       for (const src of [
         'https://example.com/clip.mp4',
         `${origin}/wrong-token/assets/entry.js`,
+        // The page sends paths below the site, never URLs, not even of the site itself.
+        `${server.url}assets/entry.js`,
+        '/assets/entry.js',
         'file:///etc/hosts',
       ]) {
         const response = await fetch(frameUrl(src, 1));
@@ -261,22 +295,23 @@ describe('startServer', () => {
           `${src} is not served by kadra: use assetUrl() or import the file`,
         );
       }
-      const missing = await fetch(frameUrl(asset('clips/nope.mp4'), 1));
+      const missing = await fetch(frameUrl(assetPath('clips/nope.mp4'), 1));
       expect(missing.status).toBe(404);
-      expect(await missing.text()).toBe(`No file at ${asset('clips/nope.mp4')}`);
-      const outside = await fetch(frameUrl(asset('clips/link.txt'), 1));
+      expect(await missing.text()).toBe(`No file at ${assetPath('clips/nope.mp4')}`);
+      const outside = await fetch(frameUrl(assetPath('clips/link.txt'), 1));
       expect(outside.status).toBe(404);
     });
 
-    it('decodes no file by a URL that parsing would fold', async () => {
+    it('decodes no file by a path that parsing would fold', async () => {
       decoded.length = 0;
       for (const src of [
-        `${server.url}${ASSETS_SEGMENT}/media/../../assets/entry.js`,
-        `${server.url}${ASSETS_SEGMENT}/media/%2e%2e/%2e%2e/assets/entry.js`,
-        `${server.url}${ASSETS_SEGMENT}/media/.\t./.\t./assets/entry.js`,
-        `${server.url}${ASSETS_SEGMENT}/media\\..\\..\\assets/entry.js`,
-        `${server.url}${ASSETS_SEGMENT}/media/.env`,
-        `${server.url}${ASSETS_SEGMENT}/media/up/secret.txt`,
+        `${ASSETS_SEGMENT}/media/../../assets/entry.js`,
+        `${ASSETS_SEGMENT}/media/%2e%2e/%2e%2e/assets/entry.js`,
+        `${ASSETS_SEGMENT}/media/.\t./.\t./assets/entry.js`,
+        `${ASSETS_SEGMENT}/media\\..\\..\\assets/entry.js`,
+        `${ASSETS_SEGMENT}/media/.env`,
+        `${ASSETS_SEGMENT}/media/up/secret.txt`,
+        '.env',
       ]) {
         const response = await fetch(frameUrl(src, 1));
         expect(response.status, src).toBe(404);
@@ -285,7 +320,7 @@ describe('startServer', () => {
     });
 
     it('passes the decoder error on', async () => {
-      const response = await fetch(frameUrl(asset('clips/клип 1.cube'), 11));
+      const response = await fetch(frameUrl(assetPath('clips/клип 1.cube'), 11));
       expect(response.status).toBe(500);
       expect(await response.text()).toBe('Past the end of the test');
     });
@@ -295,9 +330,37 @@ describe('startServer', () => {
       try {
         const response = await fetch(`${plain.url}${VIDEO_SEGMENT}?src=x&before=1`);
         expect(response.status).toBe(404);
+        const sound = await fetch(`${plain.url}${SOUND_SEGMENT}?src=x`);
+        expect(sound.status).toBe(404);
       } finally {
         await plain.close();
       }
+    });
+  });
+
+  describe('sound tracks', () => {
+    const trackUrl = (src: string) =>
+      `${server.url}${SOUND_SEGMENT}?src=${encodeURIComponent(src)}`;
+
+    it('sends the track of a served source, in byte ranges too', async () => {
+      const whole = await fetch(trackUrl(assetPath('clips/клип 1.cube')));
+      expect(whole.status).toBe(200);
+      expect(await whole.text()).toBe(body);
+      const part = await fetch(trackUrl(assetPath('clips/клип 1.cube')), {
+        headers: { Range: 'bytes=0-2' },
+      });
+      expect(part.status).toBe(206);
+      expect(await part.text()).toBe('abc');
+    });
+
+    it('refuses foreign sources and says when a source has no sound', async () => {
+      const foreign = await fetch(trackUrl('file:///etc/hosts'));
+      expect(foreign.status).toBe(400);
+      const silent = await fetch(trackUrl('assets/entry.js'));
+      expect(silent.status).toBe(404);
+      expect(await silent.text()).toBe('assets/entry.js has no sound');
+      const hidden = await fetch(trackUrl(`${ASSETS_SEGMENT}/media/.env`));
+      expect(hidden.status).toBe(404);
     });
   });
 });

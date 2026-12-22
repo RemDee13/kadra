@@ -19,6 +19,8 @@ export interface ServedFile {
 export interface OpenedFile {
   readonly handle: FileHandle;
   readonly size: number;
+  /** When the file last changed, in milliseconds since 1970. */
+  readonly modified: number;
 }
 
 // macOS fails the open if any part of the path is a link; Node has no name for the flag.
@@ -72,7 +74,7 @@ async function openChecked(real: string): Promise<OpenedFile | undefined> {
   try {
     const info = await handle.stat({ bigint: true });
     kept = info.isFile() && (await opensAt(handle, info.dev, info.ino, real));
-    return kept ? { handle, size: Number(info.size) } : undefined;
+    return kept ? { handle, size: Number(info.size), modified: Number(info.mtimeMs) } : undefined;
   } finally {
     if (!kept) await handle.close();
   }

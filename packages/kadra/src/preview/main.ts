@@ -1,6 +1,7 @@
 import type { CompositionInfo, PageResult, RenderPage } from '../runtime/page.tsx';
 import type { CompositionMetadata } from '../timeline/composition.ts';
 import { FrameRate, Playback } from './playback.ts';
+import { sitePath } from './site-path.ts';
 import { SoundPlayer } from './sound.ts';
 import { clampFrame, fitScale, frameMove, LatestOnly, parseProps, timecode } from './state.ts';
 
@@ -66,8 +67,10 @@ const state = {
   playback: undefined as Playback | undefined,
 };
 const queue = new LatestOnly();
+const renderPage = new URL('./render/', location.href).href;
 const sounds = new SoundPlayer(
-  (src) => new URL(`./render/@sound?src=${encodeURIComponent(src)}`, location.href).href,
+  (src) =>
+    new URL(`./@sound?src=${encodeURIComponent(sitePath(src, renderPage))}`, renderPage).href,
 );
 let generation = 0;
 

@@ -61,6 +61,36 @@ describe('kadra command', () => {
     expect(pixelAt(image, 0, 0)[3]).toBe(255);
   });
 
+  it('builds a site folder and renders from it as from the entry', async () => {
+    const site = path.join(out, 'site');
+    const built = await runKadra(['bundle', 'hello-world/index.tsx', site], examples);
+    expect(built.code).toBe(0);
+    expect(built.stdout).toMatch(/^Built hello-world\/index\.tsx into .+ \(kadra \d+\.\d+\.\d+/);
+    expect(await readdir(site)).toEqual(
+      expect.arrayContaining(['index.html', 'kadra-site.json', 'assets']),
+    );
+    const list = await runKadra(['compositions', site], examples);
+    expect(list).toMatchObject({
+      code: 0,
+      stdout: 'hello-world  1280×720  30 fps  90 frames (3.00 s)\n',
+    });
+    const fromSite = path.join(out, 'from-site.png');
+    const fromEntry = path.join(out, 'from-entry.png');
+    for (const [project, output] of [
+      [site, fromSite],
+      ['hello-world/index.tsx', fromEntry],
+    ] as const) {
+      const result = await runKadra(
+        ['still', project, 'hello-world', output, '--frame', '45'],
+        examples,
+      );
+      expect(result.code, project).toBe(0);
+    }
+    const a = decodePng(await readFile(fromSite));
+    const b = decodePng(await readFile(fromEntry));
+    expect(Buffer.from(a.rgba).equals(Buffer.from(b.rgba))).toBe(true);
+  });
+
   it('renders part of a video and reports it', async () => {
     const output = path.join(out, 'part.mp4');
     const result = await runKadra(

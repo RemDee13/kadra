@@ -2,6 +2,7 @@ import { Component, useMemo, type ReactNode } from 'react';
 import type { Composition, CompositionMetadata } from '../timeline/composition.ts';
 import { FrameContext, SequenceContext } from '../timeline/context.ts';
 import type { HoldRegistry } from './holds.ts';
+import { MediaModeContext, SERVER_MEDIA, type MediaMode } from './media-mode.ts';
 import { SoundContext, type SoundRegistry } from './sounds.ts';
 import { HoldContext } from './use-hold.ts';
 
@@ -14,6 +15,8 @@ export interface FrameRootProps<P extends object> {
   holds: HoldRegistry;
   /** Where `<Audio>` and `<Video>` report their sound; without one they report nothing. */
   sounds?: SoundRegistry | undefined;
+  /** Where `<Video>` gets its frames. Default: from ffmpeg on the server. */
+  media?: MediaMode | undefined;
   onError: (error: Error) => void;
 }
 
@@ -25,6 +28,7 @@ export function FrameRoot<P extends object>({
   frame,
   holds,
   sounds,
+  media = SERVER_MEDIA,
   onError,
 }: FrameRootProps<P>) {
   assertFrameInRange(composition.id, metadata, frame);
@@ -38,24 +42,26 @@ export function FrameRoot<P extends object>({
   );
   return (
     <HoldContext value={holds}>
-      <SoundContext value={sounds ?? null}>
-        <FrameContext value={state}>
-          <SequenceContext value={range}>
-            <div
-              style={{
-                position: 'relative',
-                width: metadata.width,
-                height: metadata.height,
-                overflow: 'hidden',
-              }}
-            >
-              <FrameErrorBoundary compositionId={composition.id} frame={frame} onError={onError}>
-                {composition.render(props)}
-              </FrameErrorBoundary>
-            </div>
-          </SequenceContext>
-        </FrameContext>
-      </SoundContext>
+      <MediaModeContext value={media}>
+        <SoundContext value={sounds ?? null}>
+          <FrameContext value={state}>
+            <SequenceContext value={range}>
+              <div
+                style={{
+                  position: 'relative',
+                  width: metadata.width,
+                  height: metadata.height,
+                  overflow: 'hidden',
+                }}
+              >
+                <FrameErrorBoundary compositionId={composition.id} frame={frame} onError={onError}>
+                  {composition.render(props)}
+                </FrameErrorBoundary>
+              </div>
+            </SequenceContext>
+          </FrameContext>
+        </SoundContext>
+      </MediaModeContext>
     </HoldContext>
   );
 }

@@ -5,7 +5,7 @@ import { isPlayableSpeed, needsSeek, soundTime } from './playback.ts';
 // frame stays smooth, and a cut stays short.
 const VOLUME_SMOOTHING_S = 0.015;
 
-/** One sound of the scenes, played from its track on the preview server. */
+/** One sound of the scenes, played from its track on the server or from the file itself. */
 class Voice {
   readonly src: string;
   readonly #audio: HTMLAudioElement;
@@ -62,6 +62,7 @@ export class SoundPlayer {
   // Sources without a sound track, or whose track could not be made: not asked for again.
   readonly #silent = new Set<string>();
   #context: AudioContext | undefined;
+  #gain = 1;
 
   constructor(trackUrl: (src: string) => string) {
     this.#trackUrl = trackUrl;
@@ -74,6 +75,11 @@ export class SoundPlayer {
   unlock(): void {
     this.#context ??= new AudioContext();
     void this.#context.resume();
+  }
+
+  /** Sets the gain of all the sound, from the next sync on: 1 keeps the level. */
+  setGain(gain: number): void {
+    this.#gain = gain;
   }
 
   /** Plays the sounds of `frame`, at `position` seconds of playback, and stops the rest. */
@@ -100,7 +106,7 @@ export class SoundPlayer {
         this.#voices.set(id, voice);
       }
       playing.add(sound.id);
-      voice.play(soundTime(sound, frame, fps, position), sound.speed, sound.volume);
+      voice.play(soundTime(sound, frame, fps, position), sound.speed, sound.volume * this.#gain);
     }
     for (const [id, voice] of this.#voices) {
       if (playing.has(id)) continue;

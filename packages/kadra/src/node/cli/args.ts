@@ -56,9 +56,17 @@ export type Command =
       port: number | undefined;
     })
   | (ProjectOptions & { kind: 'compositions'; json: boolean })
+  | { kind: 'bundle'; entry: string; outDir: string }
   | { kind: 'browser-install'; project: boolean };
 
-export const COMMAND_NAMES = ['render', 'still', 'preview', 'compositions', 'browser'] as const;
+export const COMMAND_NAMES = [
+  'render',
+  'still',
+  'preview',
+  'compositions',
+  'bundle',
+  'browser',
+] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
 const project = {
@@ -105,6 +113,10 @@ const compositionsOptions = {
   json: { type: 'boolean' },
 } as const satisfies ParseArgsOptionsConfig;
 
+const bundleOptions = {
+  help: { type: 'boolean', short: 'h' },
+} as const satisfies ParseArgsOptionsConfig;
+
 const browserOptions = {
   project: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
@@ -128,6 +140,8 @@ export function parseCommand(argv: readonly string[]): Command {
       return parsePreview(rest);
     case 'compositions':
       return parseCompositions(rest);
+    case 'bundle':
+      return parseBundle(rest);
     case 'browser':
       return parseBrowser(rest);
   }
@@ -317,6 +331,13 @@ function parseCompositions(args: readonly string[]): Command {
     ...projectOptions('compositions', entry, values),
     json: values.json === true,
   };
+}
+
+function parseBundle(args: readonly string[]): Command {
+  const { values, positionals: given } = read('bundle', args, bundleOptions);
+  if (values.help === true) return { kind: 'help', topic: 'bundle' };
+  const [entry = '', outDir = ''] = positionals('bundle', given, ['entry', 'folder']);
+  return { kind: 'bundle', entry, outDir };
 }
 
 function parseBrowser(args: readonly string[]): Command {
