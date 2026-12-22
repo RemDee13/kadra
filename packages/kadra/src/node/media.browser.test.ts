@@ -108,7 +108,7 @@ describe('media in scenes', () => {
 
   it('fails the frame on a video that does not exist', async () => {
     await expect(render('video', 0, { name: 'nope.mp4' })).rejects.toThrow(
-      /Composition "video", frame 0: Video \.\/@assets\/media\/nope\.mp4: No file at http:\/\/127\.0\.0\.1:\d+\/[0-9a-f-]+\/@assets\/media\/nope\.mp4/,
+      'Composition "video", frame 0: Video ./@assets/media/nope.mp4: No file at @assets/media/nope.mp4',
     );
   });
 
