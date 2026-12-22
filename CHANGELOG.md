@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - The npm package now holds the text of its license, Apache-2.0.
+- The render page no longer uses an `onerror` attribute, so a Content Security Policy without `'unsafe-inline'` can allow all of it: its own files, and its inline scripts and style by their hashes. Under such a policy, a page whose `entry.js` did not load said so only after 30 seconds.
+- `kadra-video/player` painted white under transparent scenes on a page with `<meta name="color-scheme" content="dark">`.
 
 ## [0.7.1] - 2026-12-23
 
