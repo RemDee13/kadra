@@ -21,7 +21,7 @@
 kadra is a TypeScript library for making videos with code. You write scenes as React components; kadra opens them in headless Chrome, captures every frame once it is ready, and hands the frames to ffmpeg. It runs on your machine, with no accounts, license keys or cloud services. The name comes from *кадр*, Russian for “frame”.
 
 > [!NOTE]
-> kadra 0.2 is experimental: the API may change between minor versions, and the [changelog](CHANGELOG.md) says how.
+> kadra 0.7 is experimental: the API may change between minor versions, and the [changelog](CHANGELOG.md) says how.
 
 ## Quick start
 
@@ -185,7 +185,7 @@ Frames from the [examples](examples/README.md). The tests render every example o
 
 `kadra preview` takes the same steps in your own browser, with Vite's dev server in place of the build, and a test checks that a preview frame matches the rendered one.
 
-## What's in 0.2
+## What's in 0.7
 
 | Area | What's included | Guide |
 | --- | --- | --- |
@@ -193,14 +193,16 @@ Frames from the [examples](examples/README.md). The tests render every example o
 | Animation | `interpolate`, easing curves, `keyframes` | [Animation](docs/animation.md) |
 | Transitions | `Scenes`, `Scene`: crossfade, slide, push, wipe, custom with `useSceneTransition` | [Scenes and transitions](docs/scenes.md) |
 | Captions | `parseCaptions` for SRT and WebVTT, `useCaption`, word by word | [Captions](docs/captions.md) |
-| Media | `Image`, `Video`, `Audio`, `useFonts`, asset roots; video from MP4, MOV, WebM, MKV, AVI, MPEG-TS, MPEG-PS, MXF, WMV, FLV, DV and GIF | [Images, fonts, video and sound](docs/media.md) |
+| Media | `Image`, `Video`, `Audio`, `useFonts`, asset roots; video from MP4, MOV, WebM, MKV, AVI, MPEG-TS, MPEG-PS, MXF, WMV, FLV, DV and GIF; HLG and PQ HDR tone mapped to SDR | [Images, fonts, video and sound](docs/media.md) |
 | Lottie | `Lottie` from `kadra-video/lottie`, on the composition's clock, with `lottie-web` | [Lottie](docs/lottie.md) |
 | 3D | `ThreeLayer` from `kadra-video/three`, with three.js and react-three-fiber | [3D](docs/three.md) |
 | Readiness | holds, fonts, image decoding, `useHold` | [When a frame is ready](docs/readiness.md) |
 | Output | PNG stills, H.264, ProRes 422 and 4444, VP9 with alpha, GIF, PNG sequences, mixed sound | [Rendering from Node](docs/rendering.md) |
 | Rendering | parallel tabs, progress, ranges, cancellation with `AbortSignal`, `network: 'local'` for props you do not trust | [Rendering from Node](docs/rendering.md) |
-| CLI | `kadra render`, `still`, `compositions`, `preview`, `browser install` | [The `kadra` command](docs/cli.md) |
-| Preview | pick a composition, step frame by frame, edit props, hot reload | [Preview](docs/preview.md) |
+| Sites | `buildSite`, `serveSite`, `kadra bundle`: build once, render without Vite | [Rendering from Node](docs/rendering.md#a-site-built-once) |
+| CLI | `kadra render`, `still`, `compositions`, `preview`, `bundle`, `browser install` | [The `kadra` command](docs/cli.md) |
+| Preview | pick a composition, step frame by frame, play with sound, edit props, hot reload | [Preview](docs/preview.md) |
+| Player | `createPlayer` and `<Player>` from `kadra-video/player` in your own app, served by `createSiteHandler` behind your own access check | [Player](docs/player.md) |
 
 ## Requirements
 

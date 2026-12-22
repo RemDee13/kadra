@@ -18,12 +18,14 @@ Usage:
   kadra still <entry> <composition> <output>    Render one frame to PNG
   kadra preview <entry>                          Play and step through frames in the browser
   kadra compositions <entry>                     List the compositions of a project
+  kadra bundle <entry> <folder>                  Build the project into a site folder
   kadra browser install                          Download Chrome Headless Shell
 
   kadra <command> --help                         Options of a command
   kadra --version
 
-<entry> is the file whose default export is the project's compositions.`,
+<entry> is the file whose default export is the project's compositions. render,
+still and compositions also take a folder made by kadra bundle in its place.`,
 
   render: `Usage: kadra render <entry> <composition> <output> [options]
 
@@ -74,6 +76,15 @@ for the default props.
 Options:
   --json                    Print JSON, with the default props
 ${PROJECT}`,
+
+  bundle: `Usage: kadra bundle <entry> <folder>
+
+Builds the project into a folder: the render page, its scripts and the files they
+import. kadra render, still and compositions take the folder in place of <entry>
+and render from it without building again; createSiteHandler() and serveSite()
+serve it from Node. Serve it with the kadra version that built it.
+
+The folder must be new, empty or an earlier build, which the new one replaces.`,
 
   browser: `Usage: kadra browser install [--project]
 

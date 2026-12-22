@@ -4,19 +4,14 @@ import path from 'node:path';
 import { build, normalizePath, type InlineConfig, type Plugin } from 'vite';
 import type { ServedFile } from './files.ts';
 import { startServer, type AssetRoots, type Server } from './server.ts';
+import { kadraVersion } from './version.ts';
 import { FrameServer } from './video/frame-server.ts';
 import { withViteEnv } from './vite-env.ts';
 import { removePath } from './remove.ts';
 
-export interface BundleOptions {
+export interface BundleOptions extends SiteServeOptions {
   /** The file whose default export is the project's compositions. */
   entry: string;
-  /** Folders that scenes may load files from, by name. */
-  assetRoots?: AssetRoots | undefined;
-  /** ffmpeg for video frames. Default: `ffmpeg` on the PATH. */
-  ffmpegPath?: string | undefined;
-  /** ffprobe for media info. Default: `ffprobe` on the PATH. */
-  ffprobePath?: string | undefined;
 }
 
 /** What renders need from a site beyond its public face. */
@@ -40,9 +35,25 @@ export interface Site {
   readonly url: string;
   /** The folder with the built files. */
   readonly dir: string;
-  /** Stops the server and deletes the built files. Safe to call more than once. */
+  /**
+   * Stops the server; a site made by `bundle()` also deletes its built files. Safe to call
+   * more than once.
+   */
   dispose(): Promise<void>;
 }
+
+/** Where to find ffmpeg and the files scenes load, for a site being served. */
+export interface SiteServeOptions {
+  /** Folders that scenes may load files from, by name. */
+  assetRoots?: AssetRoots | undefined;
+  /** ffmpeg for video frames. Default: `ffmpeg` on the PATH. */
+  ffmpegPath?: string | undefined;
+  /** ffprobe for media info. Default: `ffprobe` on the PATH. */
+  ffprobePath?: string | undefined;
+}
+
+/** The file in a built site that names the kadra version that built it. */
+export const SITE_MANIFEST = 'kadra-site.json';
 
 export const ENTRY_ID = 'kadra:entry';
 const RESOLVED_ENTRY_ID = `\0${ENTRY_ID}`;
@@ -53,28 +64,48 @@ const MEDIA_FILE = /\.(mp4|m4v|mov|webm|mkv|gif|mp3|m4a|aac|wav|flac|ogg|opus)$/
 export async function bundle(options: BundleOptions): Promise<Site> {
   const entry = await checkEntry(options.entry);
   const dir = await mkdtemp(path.join(tmpdir(), 'kadra-site-'));
+  try {
+    await writeSite(entry, dir);
+    return await startSite(dir, options, () => removePath(dir));
+  } catch (error) {
+    await removePath(dir);
+    throw error;
+  }
+}
+
+/** Builds the project of `entry` into `dir`: the render page, what it loads, the manifest. */
+export async function writeSite(entry: string, dir: string): Promise<void> {
+  const css = await buildBundle(entry, dir);
+  await writeFile(path.join(dir, 'index.html'), renderPageHtml(css));
+  const manifest = { kadra: await kadraVersion() };
+  await writeFile(path.join(dir, SITE_MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
+}
+
+/** Serves the built site in `dir` on 127.0.0.1; `cleanup` runs once it has stopped. */
+export async function startSite(
+  dir: string,
+  options: SiteServeOptions,
+  cleanup?: () => Promise<void>,
+): Promise<Site> {
   // Starts no ffmpeg until a scene asks for a video frame.
   const videoFrames = new FrameServer({
     ffmpegPath: options.ffmpegPath,
     ffprobePath: options.ffprobePath,
   });
-  let server: Server | undefined;
+  let running: Server;
   try {
-    const css = await buildBundle(entry, dir);
-    await writeFile(path.join(dir, 'index.html'), renderPageHtml(css));
-    server = await startServer({ siteDir: dir, assetRoots: options.assetRoots, videoFrames });
+    running = await startServer({ siteDir: dir, assetRoots: options.assetRoots, videoFrames });
   } catch (error) {
-    await removePath(dir);
+    await videoFrames.close();
     throw error;
   }
-  const running = server;
   let disposing: Promise<void> | undefined;
   const site: Site = {
     url: running.url,
     dir,
     dispose() {
       disposing ??= Promise.allSettled([running.close(), videoFrames.close()]).then(() =>
-        removePath(dir),
+        cleanup?.(),
       );
       return disposing;
     },
@@ -193,6 +224,13 @@ export function renderPageShell(head: string, script: string): string {
       // A module that fails to load reports nothing to Node; keep the reason for it.
       addEventListener('error', (event) => {
         window.__kadraStartupError ??= event.error instanceof Error ? event.error.message : event.message;
+      });
+      // A player asks until the page answers; a page that failed to start says why.
+      addEventListener('message', (event) => {
+        const port = event.ports[0];
+        if (event.source !== parent || window.__kadra || !port) return;
+        if (event.data?.kadra !== 'player' || window.__kadraStartupError === undefined) return;
+        port.postMessage({ type: 'error', message: window.__kadraStartupError, fatal: true });
       });
     </script>
     ${script}

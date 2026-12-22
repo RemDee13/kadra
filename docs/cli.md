@@ -7,10 +7,11 @@ kadra render <entry> <composition> <output>   Render a video file or a PNG seque
 kadra still <entry> <composition> <output>    Render one frame to PNG
 kadra preview <entry>                          Play and step through frames in the browser
 kadra compositions <entry>                     List the compositions of a project
+kadra bundle <entry> <folder>                  Build the project into a site folder
 kadra browser install                          Download Chrome Headless Shell
 ```
 
-`<entry>` is the file whose default export is the project's compositions. `kadra <command> --help` shows the options of a command, and `kadra --version` the version.
+`<entry>` is the file whose default export is the project's compositions. `render`, `still` and `compositions` also take a folder made by `kadra bundle` in its place, and render from it without building again. `kadra <command> --help` shows the options of a command, and `kadra --version` the version.
 
 ## `kadra render`
 
@@ -68,6 +69,15 @@ Serves the project on `127.0.0.1` to open in a browser. See [Preview](preview.md
 | Option | Meaning |
 | --- | --- |
 | `--port <n>` | Port to listen on. Default: 4100, or the next free one; 0 for any free port |
+
+## `kadra bundle`
+
+```bash
+npx kadra bundle scenes.tsx site
+npx kadra render site intro out/intro.mp4
+```
+
+Builds the project into a folder: the render page, its scripts and the files they import. `render`, `still` and `compositions` take the folder in place of `<entry>`, and [the player](player.md) plays it. The folder must be new, empty or an earlier build, which the new one replaces once it has finished. Render from it with the same kadra version that built it. See [A site built once](rendering.md#a-site-built-once).
 
 ## `kadra browser install`
 

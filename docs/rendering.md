@@ -28,6 +28,29 @@ try {
 
 `site.dispose()` stops the server, stops any ffmpeg it started and deletes the built files. It is safe to call more than once.
 
+## A site built once
+
+`bundle()` builds the project every time it runs. To build it once, for example in a deploy step, and render on a machine without the project's sources or Vite, build a site folder with `buildSite()` or [`kadra bundle`](cli.md#kadra-bundle), then serve it with `serveSite()`:
+
+```ts
+import { buildSite, serveSite } from 'kadra-video/node';
+
+// Once, when the scenes change.
+await buildSite({ entry: 'scenes.tsx', outDir: 'site' });
+
+// For every render: no build, the same `Site` as `bundle()` gives.
+const site = await serveSite({ dir: 'site', assetRoots: { footage: '/data/footage' } });
+try {
+  // renders
+} finally {
+  await site.dispose();
+}
+```
+
+`serveSite()` takes `assetRoots`, `ffmpegPath` and `ffprobePath` as `bundle()` does. Its `dispose()` keeps the folder. The folder must be new, empty or an earlier site, which `buildSite()` replaces once the new build has finished; a failed build leaves the earlier one as it was. A site renders only with the kadra version that built it: `serveSite()` refuses another one with a message to build it again.
+
+The same folder plays in your own web app through [the player](player.md).
+
 ## `listCompositions`
 
 `listCompositions(site)` returns the compositions with their default props and their metadata for those props:

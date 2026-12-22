@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import { installBrowser } from '../browser/install.ts';
@@ -8,6 +8,8 @@ import { listCompositions, renderStill, type CompositionProps } from '../render-
 import { startPreview } from '../preview/preview.ts';
 import { renderVideo } from '../render-video.ts';
 import type { AssetRoots } from '../server.ts';
+import { buildSite, serveSite } from '../site.ts';
+import { kadraVersion } from '../version.ts';
 import {
   parseCommand,
   UsageError,
@@ -32,7 +34,6 @@ export const EXIT_USAGE = 2;
 export const EXIT_STOPPED = 130;
 
 const Props = z.record(z.string(), z.unknown());
-const Manifest = z.object({ version: z.string() });
 
 /** Runs one kadra command and returns its exit code. */
 export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
@@ -65,7 +66,7 @@ async function run(command: Command, io: CliIo): Promise<void> {
       io.stdout.write(`${helpText(command.topic)}\n`);
       return;
     case 'version':
-      io.stdout.write(`${await version()}\n`);
+      io.stdout.write(`${await kadraVersion()}\n`);
       return;
     case 'browser-install': {
       let shown = -1;
@@ -107,6 +108,14 @@ async function run(command: Command, io: CliIo): Promise<void> {
       } finally {
         await preview.close();
       }
+      return;
+    }
+    case 'bundle': {
+      const built = await buildSite({
+        entry: path.resolve(io.cwd, command.entry),
+        outDir: path.resolve(io.cwd, command.outDir),
+      });
+      io.stdout.write(`Built ${command.entry} into ${command.outDir} (kadra ${built.kadra})\n`);
       return;
     }
     case 'compositions':
@@ -200,12 +209,17 @@ async function withSite<T>(
   io: CliIo,
   work: (site: Site, browser: Browser) => Promise<T>,
 ): Promise<T> {
-  const site = await bundle({
-    entry: path.resolve(io.cwd, options.entry),
+  const entry = path.resolve(io.cwd, options.entry);
+  const media = {
     assetRoots: resolveRoots(options.assetRoots, io.cwd),
     ffmpegPath: options.ffmpegPath,
     ffprobePath: options.ffprobePath,
-  });
+  };
+  // A folder is a site built by kadra bundle, which renders without building again.
+  const isFolder = (await stat(entry).catch(() => undefined))?.isDirectory() === true;
+  const site = isFolder
+    ? await serveSite({ dir: entry, ...media })
+    : await bundle({ entry, ...media });
   try {
     io.signal.throwIfAborted();
     const browser = await launchBrowser({
@@ -267,12 +281,6 @@ async function readProps(
     throw new UsageError(`${where} must be a JSON object, like {"title":"Hello"}`, command);
   }
   return props.data;
-}
-
-async function version(): Promise<string> {
-  // dist/node/cli and src/node/cli are both three folders below the package.
-  const text = await readFile(new URL('../../../package.json', import.meta.url), 'utf8');
-  return Manifest.parse(JSON.parse(text)).version;
 }
 
 function message(error: unknown): string {

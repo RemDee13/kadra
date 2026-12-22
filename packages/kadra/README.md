@@ -21,7 +21,8 @@ Write video as React components. kadra opens your scenes in headless Chrome, cap
 - **3D** scenes with three.js and react-three-fiber from `kadra-video/three`.
 - **Media:** images, web fonts, `<Video>` decoded by ffmpeg from MP4, MOV, WebM, MKV, AVI, MPEG-TS, MXF, FLV and more, and `<Audio>` mixed sample by sample.
 - **Output:** H.264, ProRes 422 and 4444, VP9 with alpha, GIF, PNG stills and sequences.
-- **Preview** in your browser, frame by frame, with hot reload.
+- **Preview** in your browser, frame by frame or playing with sound, with hot reload.
+- **Player** for your own web app from `kadra-video/player`, served by your own server.
 
 ## Quick start
 
@@ -59,14 +60,14 @@ npx kadra preview scenes.tsx                  # look at it in the browser
 npx kadra render scenes.tsx intro out/intro.mp4
 ```
 
-kadra needs Node.js 22.18 or newer, ffmpeg on your `PATH`, and macOS or Linux.
+kadra needs Node.js 22.18 or newer, ffmpeg on your `PATH`, and macOS, Linux or Windows.
 
-> **Version 0.2 is experimental.** The API may change between minor versions; the [changelog](https://github.com/RemDee13/kadra/blob/main/CHANGELOG.md) says how.
+> **Version 0.7 is experimental.** The API may change between minor versions; the [changelog](https://github.com/RemDee13/kadra/blob/main/CHANGELOG.md) says how.
 
 ## Learn more
 
 - [Getting started](https://github.com/RemDee13/kadra/blob/main/docs/getting-started.md): a first scene, the preview and a render.
-- [Documentation](https://github.com/RemDee13/kadra/blob/main/docs/README.md): compositions, animation, transitions, captions, media, rendering from Node, the `kadra` command and troubleshooting.
+- [Documentation](https://github.com/RemDee13/kadra/blob/main/docs/README.md): compositions, animation, transitions, captions, media, rendering from Node, the player, the `kadra` command and troubleshooting.
 - [Examples](https://github.com/RemDee13/kadra/tree/main/examples): a lower third, video with a title, an overlay with alpha, the showreel.
 - [kadra on GitHub](https://github.com/RemDee13/kadra#readme): how it works and why.
 

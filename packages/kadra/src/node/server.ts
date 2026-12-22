@@ -14,12 +14,40 @@ export type AssetRoots = Readonly<Record<string, string>>;
 
 /** Asset roots are served below this segment; Vite never emits a file name with `@`. */
 export const ASSETS_SEGMENT = '@assets';
-/** Video frames: `@video?src=<url of the file>&before=<seconds>`, as raw RGBA. */
+/**
+ * Video frames: `@video?src=<path of the file below the site>&before=<seconds>`, as raw
+ * RGBA.
+ */
 export const VIDEO_SEGMENT = '@video';
+/** The sound of a source as WAV, for playback: `@sound?src=<path of the file below the site>`. */
+export const SOUND_SEGMENT = '@sound';
 
 /** Decodes video frames for the `@video` route. */
 export interface VideoFrames {
   frame(file: MediaInput, before: number): Promise<DecodedFrame>;
+}
+
+/** Makes the WAV tracks of the `@sound` route; `undefined` for a source without sound. */
+export interface SoundTrackSource {
+  track(file: ServedFile): Promise<ServedFile | undefined>;
+}
+
+/** What a site serves below its base. */
+export interface SiteFiles {
+  /** The bundle: `index.html` and everything it loads. */
+  readonly siteDir: string;
+  readonly roots: AssetRoots;
+  /** Without it, `@video` answers 404. */
+  readonly videoFrames?: VideoFrames | undefined;
+  /** Without it, `@sound` answers 404. */
+  readonly soundTracks?: SoundTrackSource | undefined;
+}
+
+export interface SiteResponseOptions {
+  /** Headers for HTML pages only. */
+  readonly pageHeaders?: Readonly<Record<string, string>> | undefined;
+  /** Answer 304 to a request for a file that has not changed since the browser got it. */
+  readonly revalidate?: boolean | undefined;
 }
 
 const ROOT_NAME = /^[A-Za-z0-9_-]+$/;
@@ -63,6 +91,8 @@ export interface ServerOptions {
   assetRoots?: AssetRoots | undefined;
   /** Without it, `@video` answers 404. */
   videoFrames?: VideoFrames | undefined;
+  /** Without it, `@sound` answers 404. */
+  soundTracks?: SoundTrackSource | undefined;
 }
 
 export interface Server {
@@ -109,11 +139,17 @@ export function checkAssetRoots(roots: AssetRoots): void {
 export async function startServer(options: ServerOptions): Promise<Server> {
   const roots = options.assetRoots ?? {};
   checkAssetRoots(roots);
+  const site: SiteFiles = {
+    siteDir: options.siteDir,
+    roots,
+    videoFrames: options.videoFrames,
+    soundTracks: options.soundTracks,
+  };
   const token = randomUUID();
   // Known once the server listens, before any request can arrive.
   let origin = '';
   const server = createServer((request, response) => {
-    handle(options, roots, origin, token, request, response).catch(() => {
+    handle(site, origin, token, request, response).catch(() => {
       if (!response.headersSent) response.writeHead(500);
       response.end();
     });
@@ -147,32 +183,58 @@ export async function startServer(options: ServerOptions): Promise<Server> {
 }
 
 async function handle(
-  options: ServerOptions,
-  roots: AssetRoots,
+  site: SiteFiles,
   origin: string,
   token: string,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
   response.setHeader('Cache-Control', 'no-store');
-  if (request.method !== 'GET' && request.method !== 'HEAD') {
-    response.writeHead(405, { Allow: 'GET, HEAD' }).end();
-    return;
-  }
+  if (!isRead(request, response)) return;
   const url = new URL(request.url ?? '/', origin);
   const segments = hasPlainPath(request.url ?? '/') ? decodeSegments(url.pathname) : undefined;
   if (segments?.[0] !== token) {
     response.writeHead(404).end();
     return;
   }
-  if (segments.length === 2 && segments[1] === VIDEO_SEGMENT && options.videoFrames) {
-    await sendVideoFrame(url, options.videoFrames, response, (src) =>
-      resolveOwnUrl(options.siteDir, roots, url.origin, token, src),
-    );
+  await answerSiteRequest(site, request, response, url, segments.slice(1));
+}
+
+/** Answers 405 to anything but GET and HEAD; `true` for those. */
+export function isRead(request: IncomingMessage, response: ServerResponse): boolean {
+  if (request.method === 'GET' || request.method === 'HEAD') return true;
+  response.writeHead(405, { Allow: 'GET, HEAD' }).end();
+  return false;
+}
+
+/**
+ * Answers a GET or HEAD for `rest`, the decoded path below the site's base: a file of
+ * the bundle or of an asset root, a video frame or a sound track.
+ */
+export async function answerSiteRequest(
+  site: SiteFiles,
+  request: IncomingMessage,
+  response: ServerResponse,
+  url: URL,
+  rest: readonly string[],
+  options: SiteResponseOptions = {},
+): Promise<void> {
+  const resolve = (src: string) => resolveSiteSource(site, src);
+  if (rest.length === 1 && rest[0] === VIDEO_SEGMENT && site.videoFrames) {
+    await sendVideoFrame(url, site.videoFrames, response, resolve);
     return;
   }
-  const file = await resolveServedFile(options.siteDir, roots, segments.slice(1));
-  await sendFile(request, response, file);
+  if (rest.length === 1 && rest[0] === SOUND_SEGMENT && site.soundTracks) {
+    await sendSoundTrack(request, url, site.soundTracks, response, resolve);
+    return;
+  }
+  const file = await resolveServedFile(site.siteDir, site.roots, rest);
+  if (file && options.pageHeaders && path.extname(file.path).toLowerCase() === '.html') {
+    for (const [name, value] of Object.entries(options.pageHeaders)) {
+      response.setHeader(name, value);
+    }
+  }
+  await sendFile(request, response, file, { revalidate: options.revalidate });
 }
 
 /** Sends a file, or the byte range the request asks for; 404 without one. */
@@ -180,6 +242,7 @@ export async function sendFile(
   request: IncomingMessage,
   response: ServerResponse,
   file: ServedFile | undefined,
+  options: { revalidate?: boolean | undefined } = {},
 ): Promise<void> {
   const opened = await file?.open();
   if (!file || !opened) {
@@ -187,11 +250,22 @@ export async function sendFile(
     return;
   }
   const { handle, size } = opened;
+  const modified = new Date(Math.floor(opened.modified / 1000) * 1000);
   const headers = {
     'Accept-Ranges': 'bytes',
     'Content-Type':
       CONTENT_TYPES[path.extname(file.path).toLowerCase()] ?? 'application/octet-stream',
+    ...(options.revalidate === true ? { 'Last-Modified': modified.toUTCString() } : {}),
   };
+  // A range request gets the bytes: a 304 would leave the browser without them.
+  if (options.revalidate === true && request.headers.range === undefined) {
+    const since = Date.parse(request.headers['if-modified-since'] ?? '');
+    if (!Number.isNaN(since) && modified.getTime() <= since) {
+      await handle.close();
+      response.writeHead(304, headers).end();
+      return;
+    }
+  }
   const range = parseRange(request.headers.range, size);
   if (range === 'unsatisfiable') {
     await handle.close();
@@ -227,6 +301,29 @@ export async function resolveServedFile(
   return resolveFileInRoot(siteDir, rest.length === 0 ? ['index.html'] : rest);
 }
 
+/**
+ * The path below the site of a file the page names relative to the site, as `@video` and
+ * `@sound` take it: the page cannot know the path the site is served under, so it sends
+ * none. `'foreign'` for an absolute URL, which names no file a site serves.
+ */
+export function siteSegments(src: string): string[] | 'foreign' | undefined {
+  if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(src) || /^[\\/]/.test(src)) return 'foreign';
+  if (!hasPlainPath(src)) return undefined;
+  const end = src.search(/[?#]/);
+  const segments = decodeSegments(end === -1 ? src : src.slice(0, end));
+  return segments && segments.length > 0 ? segments : undefined;
+}
+
+/** The file a `src` of `@video` or `@sound` names, or `'foreign'`. */
+async function resolveSiteSource(
+  site: SiteFiles,
+  src: string,
+): Promise<ServedFile | 'foreign' | undefined> {
+  const segments = siteSegments(src);
+  if (segments === 'foreign' || segments === undefined) return segments;
+  return resolveServedFile(site.siteDir, site.roots, segments);
+}
+
 /** The file behind a URL of this server, or `'foreign'` for a URL it does not serve. */
 async function resolveOwnUrl(
   siteDir: string,
@@ -248,8 +345,8 @@ async function resolveOwnUrl(
 }
 
 /**
- * Answers `@video?src=…&before=…`. `resolve` maps the page's URL of the video to its file,
- * or to `'foreign'` for a URL the server does not serve.
+ * Answers `@video?src=…&before=…`. `resolve` maps the page's path of the video to its
+ * file, or to `'foreign'` for one the server does not serve.
  */
 export async function sendVideoFrame(
   url: URL,
@@ -262,7 +359,7 @@ export async function sendVideoFrame(
   };
   const src = url.searchParams.get('src') ?? '';
   const before = Number(url.searchParams.get('before'));
-  // The page sends the URL it would load the file from; only files this server serves
+  // The page sends the path it would load the file from; only files this server serves
   // can be decoded, so a scene cannot make ffmpeg read anything else.
   const file = await resolve(src);
   if (file === 'foreign') {
@@ -288,6 +385,45 @@ export async function sendVideoFrame(
     'X-Kadra-Time': String(frame.time),
   });
   response.end(frame.data);
+}
+
+/**
+ * Answers `@sound?src=…` with the track of the source the page names. `resolve` maps the
+ * page's path of the source to its file, or to `'foreign'` for one the server does not
+ * serve, so ffmpeg reads only files the site serves.
+ */
+export async function sendSoundTrack(
+  request: IncomingMessage,
+  url: URL,
+  tracks: SoundTrackSource,
+  response: ServerResponse,
+  resolve: (src: string) => Promise<ServedFile | 'foreign' | undefined>,
+): Promise<void> {
+  const fail = (status: number, message: string): void => {
+    response.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' }).end(message);
+  };
+  const src = url.searchParams.get('src') ?? '';
+  const file = await resolve(src);
+  if (file === 'foreign') {
+    fail(400, `${src} is not served by kadra`);
+    return;
+  }
+  if (!file) {
+    fail(404, `No file at ${src}`);
+    return;
+  }
+  let track: ServedFile | undefined;
+  try {
+    track = await tracks.track(file);
+  } catch (error) {
+    fail(500, error instanceof Error ? error.message : String(error));
+    return;
+  }
+  if (!track) {
+    fail(404, `${src} has no sound`);
+    return;
+  }
+  await sendFile(request, response, track);
 }
 
 /**

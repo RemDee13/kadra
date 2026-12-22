@@ -3,8 +3,8 @@ import { access, mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { fileAt, type ServedFile } from '../files.ts';
-import { probeMedia } from '../video/probe.ts';
+import { fileAt, type ServedFile } from './files.ts';
+import { probeMedia } from './video/probe.ts';
 import { SoundTracks } from './sound-tracks.ts';
 
 let dir: string;

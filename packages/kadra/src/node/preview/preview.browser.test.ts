@@ -179,7 +179,10 @@ describe('startPreview', () => {
         `document.getElementById('render').contentWindow.__kadra.show('video-with-title', {}, 10, {})`,
       )) as { value: { sounds: { src: string }[] } };
       const src = shown.value.sounds[0]?.src ?? '';
-      const track = `${preview.renderUrl}@sound?src=${encodeURIComponent(src)}`;
+      expect(src.startsWith(preview.renderUrl)).toBe(true);
+      // The page names sources by their path below the render page.
+      const relative = src.slice(preview.renderUrl.length);
+      const track = `${preview.renderUrl}@sound?src=${encodeURIComponent(relative)}`;
       const whole = await fetch(track);
       expect(whole.status).toBe(200);
       expect(whole.headers.get('content-type')).toBe('audio/wav');
@@ -307,8 +310,8 @@ export default defineComposition({
         // The workspace's own hidden files.
         `${render}@fs${path.resolve(examples, '..', '.gitignore')}`,
         `${render}@assets/media/.env`,
-        `${render}@video?src=${encodeURIComponent(`${render}.npmrc`)}&before=1`,
-        `${render}@sound?src=${encodeURIComponent(`${render}.npmrc`)}`,
+        `${render}@video?src=.npmrc&before=1`,
+        `${render}@sound?src=.npmrc`,
       ]) {
         expect((await fetch(url)).status, url).toBe(404);
       }
