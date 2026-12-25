@@ -10,6 +10,7 @@
   <a href="https://github.com/RemDee13/kadra/commits/main"><img src="https://img.shields.io/github/last-commit/RemDee13/kadra?color=81b29a" alt="Last commit"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-81b29a" alt="License: Apache-2.0"></a>
   <a href="#requirements"><img src="https://img.shields.io/badge/node-%E2%89%A5%2022.18-14213d" alt="Node.js 22.18 or newer"></a>
+  <a href="https://buymeacoffee.com/remdee13"><img src="https://img.shields.io/badge/Buy_me_a_coffee-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
 </p>
 
 <p align="center">
@@ -225,6 +226,10 @@ Issues and pull requests are welcome. For anything bigger than a small fix, plea
 pnpm install
 pnpm check   # formatting, lint, types, tests, license check
 ```
+
+## Support
+
+If kadra saves you time, you can [buy me a coffee](https://buymeacoffee.com/remdee13).
 
 ## License
 
