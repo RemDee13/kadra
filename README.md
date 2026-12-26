@@ -1,16 +1,29 @@
 <p align="center">
-  <img src="./assets/readme/hero.svg" width="100%" alt="kadra: write video as React components; Chrome draws every frame, ffmpeg encodes it. Under the title, the timeline of examples/showreel: four scenes joined by a push, a wipe and a crossfade, with a caption track from WebVTT.">
+  <img src="./assets/readme/cover.webp" width="100%" alt="kadra: write video as React components. Chrome draws every frame, ffmpeg encodes it. Five frames of examples/showreel stand above its timeline: four scenes joined by a push, a wipe and a crossfade, with a caption track from WebVTT.">
 </p>
+
+<p align="center"><a href="https://www.npmjs.com/package/kadra-video"><img src="./assets/readme/install.png" width="50%" alt="npm i kadra-video, Node.js 22.18 or newer"></a><a href="https://buymeacoffee.com/remdee13"><img src="./assets/readme/coffee.png" width="50%" alt="Buy me a coffee"></a></p>
+
+<h1 align="center">kadra</h1>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/kadra-video"><img src="https://img.shields.io/npm/v/kadra-video?label=npm&color=e07a5f" alt="kadra-video on npm"></a>
   <a href="https://www.npmjs.com/package/kadra-video"><img src="https://img.shields.io/npm/dt/kadra-video?label=downloads&color=e07a5f" alt="Downloads from npm"></a>
   <a href="https://www.npmjs.com/package/kadra-video?activeTab=code"><img src="https://img.shields.io/npm/unpacked-size/kadra-video?label=size&color=e07a5f" alt="Unpacked size on npm"></a>
-  <a href="https://github.com/RemDee13/kadra/stargazers"><img src="https://img.shields.io/github/stars/RemDee13/kadra?style=flat&label=stars&logo=github&logoColor=white&color=81b29a" alt="GitHub stars"></a>
+  <a href="https://github.com/RemDee13/kadra"><img src="https://img.shields.io/github/stars/RemDee13/kadra?style=flat&label=stars&logo=github&logoColor=white&color=81b29a" alt="GitHub stars"></a>
   <a href="https://github.com/RemDee13/kadra/commits/main"><img src="https://img.shields.io/github/last-commit/RemDee13/kadra?color=81b29a" alt="Last commit"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-81b29a" alt="License: Apache-2.0"></a>
   <a href="#requirements"><img src="https://img.shields.io/badge/node-%E2%89%A5%2022.18-14213d" alt="Node.js 22.18 or newer"></a>
-  <a href="https://buymeacoffee.com/remdee13"><img src="https://img.shields.io/badge/Buy_me_a_coffee-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
+</p>
+
+<p align="center"><b>Write video as React components and render it on your own machine.</b></p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#rendered-by-kadra">Examples</a> ·
+  <a href="#why-kadra">Why kadra</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="docs/README.md">Documentation</a>
 </p>
 
 <p align="center">
@@ -229,7 +242,9 @@ pnpm check   # formatting, lint, types, tests, license check
 
 ## Support
 
-If kadra saves you time, you can [buy me a coffee](https://buymeacoffee.com/remdee13).
+If kadra saves you time, a coffee keeps it moving.
+
+<p align="center"><a href="https://www.npmjs.com/package/kadra-video"><img src="./assets/readme/install.png" width="50%" alt="npm i kadra-video, Node.js 22.18 or newer"></a><a href="https://buymeacoffee.com/remdee13"><img src="./assets/readme/coffee.png" width="50%" alt="Buy me a coffee"></a></p>
 
 ## License
 
